@@ -1,0 +1,125 @@
+# Meridian Strait — decision log
+
+Every ruling that the engine relies on beyond the literal text of the frozen
+Playable Foundation v0.1 (F) and the accepted Implementation Defaults v0.1 (D1–D9).
+Numbers are never changed here; these entries only fix interpretation.
+
+| Field | Meaning |
+|---|---|
+| Status | **Accepted**: approved by Justin (product owner). **Temporary**: accepted for the prototype only. |
+| Source | Where the question came from |
+| Test | The engine test that pins the ruling (the file in `tests/engine/`) |
+
+## Approval record
+
+- **2026-12-19:** Justin approved the Milestone 0 plan (`docs/implementation-plan.md`). He adopted the accepted technical review (Implementation Defaults v0.1) and all proposed defaults B1–B15 and N1–N3, with three clarifications (recorded under B7, B8 and N2). He authorized `git init` and Milestone 1.
+
+## Blocking rulings (change engine outcomes)
+
+### B1: How exclusive bids rank across tiers
+- **Status:** Accepted. **Source:** F§7.
+- **Ruling:** Exclusive bids (preferential, minimum 3; primary, minimum 6) rank by amount only. If amounts tie, the bid locked earlier wins. The winner gets the tier it declared, so a preferential bid of 7 beats a primary bid of 6.
+- **Rejected alternative:** a primary bid of 6 or more always outranks a preferential bid.
+- **Test:** `harbor-rights.test.ts`
+
+### B2: Length of a renewed term
+- **Status:** Accepted. **Source:** F§7.
+- **Ruling:** A renewal buys a new standard term of its tier, starting next round: 1 round for ordinary access, 2 rounds for secured, preferential and primary. Renewing the exclusive slot is an ordinary bid; the incumbent has no priority.
+- **Test:** `harbor-rights.test.ts`
+
+### B3: Buying a tier while another right is in force
+- **Status:** Accepted. **Source:** F§7, "Do not buy a lower tier while a higher tier remains in force."
+- **Ruling:** A higher tier may be bought over a lower one; only the highest active tier counts. A request for a lower or equal tier is rejected if the nation already has a right at that harbor that still covers next round. Renewing a right that expires this round is allowed.
+- **Test:** `harbor-rights.test.ts`
+
+### B4: What counts as "used domestically" for utilization
+- **Status:** Accepted. **Source:** F§9.
+- **Ruling:** For each resource and round, utilized units = min(that round's own production, domestic use + exports in settled trades + grain sold externally). Domestic use = grain eaten, factory iron and fuel, iron for construction and restoration, and fuel for military operations. Imports are not subtracted. The cap at own production is what prevents double credit.
+- **Rejected alternative:** subtract imports from use.
+- **Test:** `scoring.test.ts`
+
+### B5: Eating grain
+- **Status:** Accepted. **Source:** F§3.
+- **Ruling:** Automatic and mandatory: each round, after trades settle, the nation eats min(2, grain on hand). Each grain eaten gives +1 capital.
+- **Test:** `domestic.test.ts`
+
+### B6: Upkeep when capital falls short
+- **Status:** Accepted. **Source:** F§8.
+- **Ruling:** All phase-3 income comes first (food, factories, grain sales, harbor commercial income), then costs. Payment is mandatory whenever it is affordable. If capital is short, the default order is: groups at harbors (Maravia, then Estoria), then occupation fees (Maravia, then Estoria), then home groups. Payments stop at the first item that can't be paid. A player may change this order in their domestic orders. Each unpaid group becomes inactive and goes home. An unpaid occupation makes the harbor nonfunctional that round, and the harbor reverts to neutral at resolution.
+- **Test:** `upkeep.test.ts`
+
+### B7: Group movement in resolution
+- **Status:** Accepted. The reinforcement ban is **Temporary** (clarification 1).
+- **Source:** F§8.
+- **Ruling:** Withdrawals and departures happen before contests, and a group that leaves a harbor doesn't defend it. A group stationed at one harbor may attack the other. A nation may not send more groups to a harbor it already occupies. Groups at a harbor hold by default.
+- **Clarification 1 (Justin):** The reinforcement ban is a temporary prototype limitation, not a permanent design decision.
+- **Test:** `contests.test.ts`
+
+### B8: Attack on an occupied harbor with no active defender
+- **Status:** Accepted, as clarified (clarification 2). **Source:** F§8.
+- **Ruling:** The attackers face the actual defence, which is 0. If an attacker captures the harbor, control passes to that attacker. If no attacker succeeds (for example, tied attackers under D4), the harbor returns to neutral. If only the occupation fee is unpaid, the occupier's paid groups still defend.
+- **Clarification 2 (Justin):** "If an attacker successfully captures an undefended occupied harbor, control transfers to the attacker. If no attacker succeeds, the harbor returns to neutral status."
+- **Test:** `contests.test.ts`
+
+### B9: What "contested" means
+- **Status:** Accepted. **Source:** F§8 (restoration and recovery).
+- **Ruling:** A harbor is contested in a round if any attack order targets it in that round's resolution, whatever the result. When a harbor is contested, a restoration ordered that round fails without refund, and a disrupted neutral harbor doesn't recover that round.
+- **Test:** `occupation.test.ts`
+
+### B10: A scheduled right at a harbor that is still disrupted
+- **Status:** Accepted. **Source:** F§7, F§8.
+- **Ruling:** A scheduled right becomes active at the start of its first round only if the harbor is neutral **and** functional. Otherwise it is refunded in full and never activates.
+- **Test:** `occupation.test.ts`
+
+### B11: Occupier score and concession income in edge rounds
+- **Status:** Accepted. **Source:** F§8, F§9, D5.
+- **Ruling:** The occupier scores 15 (disrupted) or 20 (restored) for a round if it held the harbor at the start of the round, paid the occupation fee and at least one stationed group's upkeep, and wasn't displaced by a successful attack in that round's resolution. Withdrawing voluntarily at that resolution keeps the round's score. The capture round itself scores nothing. A concession holder keeps phase-3 commercial income even if an occupation later that round sets its harbor score to 0; nothing is reversed retroactively.
+- **Test:** `scoring.test.ts`, `occupation.test.ts`
+
+### B12: Missed submissions
+- **Status:** Accepted. **Source:** F§4.4 (phase 4 only).
+- **Ruling:**
+  - **Phase 3:** run as many factories as inputs allow, sell no grain, use the default payment order.
+  - **Phase 4:** every group holds, nothing is built.
+  - **Diplomacy:** nothing.
+- **Test:** `domestic.test.ts`, `orders.test.ts`
+
+### B13: Round-5 builds and harbor requests
+- **Status:** Accepted. **Source:** F§6.
+- **Ruling:** Allowed and paid, with no effect and no refund. (The UI will warn.) Terms that run past round 5 are cut off at full price.
+- **Test:** `assets.test.ts`
+
+### B14: Trade structure
+- **Status:** Accepted. **Source:** F§5, D1, D2.
+- **Ruling:**
+  - One carrier covers every physical unit in both directions; a player who wants different carriers splits the trade.
+  - A third-party carrier must approve before the trade locks, and must vote for any cancellation.
+  - Trades of capital only are allowed and use no capacity.
+  - Proposals reserve nothing; everything is reserved atomically when the last approval arrives.
+  - A carrier fee, if any, is paid by one named party to the carrier.
+- **Test:** `trades.test.ts`
+
+### B15: Withdrawing a harbor request
+- **Status:** Accepted. **Source:** F§7.
+- **Ruling:** A nation may withdraw or replace its own standing request before diplomacy closes. A replacement gets a new lock time, which matters for tie-breaks.
+- **Test:** `harbor-rights.test.ts`
+
+## Display and privacy rulings (needed for Milestone 2)
+
+### N1: Broad standings at the end of rounds 2 and 3
+- **Status:** Accepted.
+- **Ruling:** A provisional National Power is calculated with the final formula applied to the latest completed round's values, current reserves and current groups. The top nation is labelled High and the bottom one Low; the others are Middle. Tied nations share a label. Exact scores are never shown before the final reveal.
+
+### N2: Public and private information
+- **Status:** Accepted, as clarified (clarification 3).
+- **Public:** harbor control, condition, rights and expiry; group counts by location; the round digest; settled trades.
+- **Private:** inventory and capital, pending proposals (only their parties see them), orders, national objectives, scores.
+- **Clarification 3 (Justin):** Each player can see their own national objective throughout the campaign. Other players' objectives stay hidden until the final reveal.
+
+### N3: National objectives
+- **Status:** Accepted.
+- **Ruling:** Objectives are stored and shown privately (see N2). They are evaluated for the debrief only and never scored.
+
+## Change control
+
+New rulings are added here with a date and source before code depends on them. Changes to numbers in the rulebook need a new scenario version; the engine doesn't change them on its own.
