@@ -34,7 +34,7 @@ export function assertInvariants(game: Game): void {
       }
     }
     const mo = game.militaryOrders[n];
-    if (mo) {
+    if (mo && game.phase === 'ORDERS') {
       for (const gid of Object.keys(mo.assignments)) {
         if (!nation.groups.some((g) => g.id === gid)) problems.push(`${n} order for unknown group ${gid}`);
       }

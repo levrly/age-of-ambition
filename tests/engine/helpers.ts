@@ -55,6 +55,45 @@ export class Sim {
     }
   }
 
+  /** Test-only state setup. The result must still satisfy every invariant. */
+  patch(fn: (g: Game) => void): void {
+    const g = structuredClone(this.game);
+    fn(g);
+    assertInvariants(g);
+    this.game = g;
+  }
+
+  give(n: NationId, delta: Partial<Record<'capital' | 'grain' | 'iron' | 'fuel', number>>): void {
+    this.patch((g) => {
+      for (const [k, v] of Object.entries(delta)) g.nations[n].inventory[k as 'capital'] += v ?? 0;
+    });
+  }
+
+  addGroups(n: NationId, count: number, location: 'HOME' | HarborId = 'HOME'): string[] {
+    const ids: string[] = [];
+    this.patch((g) => {
+      const nation = g.nations[n];
+      for (let i = 0; i < count; i++) {
+        const id = `${n}-G${nation.nextGroupNumber++}`;
+        nation.groups.push({ id, location, upkeepPaidRound: g.phase === 'BRIEFING' || g.phase === 'DIPLOMACY' || g.phase === 'DOMESTIC' ? null : g.round, createdRound: 0 });
+        ids.push(id);
+      }
+    });
+    return ids;
+  }
+
+  /** Put harbor `h` under occupation by `n` as of the start of the current round, with `groups` stationed there. */
+  occupy(h: HarborId, n: NationId, groups: number, condition: 'FUNCTIONAL' | 'DISRUPTED' = 'DISRUPTED'): string[] {
+    this.patch((g) => {
+      const harbor = g.harbors[h];
+      harbor.control = { kind: 'OCCUPIED', by: n, capturedRound: 0 };
+      harbor.condition = condition;
+      harbor.atRoundStart = { occupier: n, condition };
+      harbor.rights = [];
+    });
+    return this.addGroups(n, groups, h);
+  }
+
   nation(id: NationId) {
     return this.game.nations[id];
   }
