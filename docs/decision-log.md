@@ -12,7 +12,7 @@ Numbers are never changed here; these entries only fix interpretation.
 
 ## Approval record
 
-- **2026-12-19:** Justin accepted Milestone 1 implementation notes I1 and I4.
+- **2026-12-19:** Justin accepted Milestone 1. He ruled that I1 is permanent for this prototype and that I4's strict sequential stop stays, and he authorized Milestone 2 (the local browser room). Numbers stay frozen until a human playtest.
 - **2026-12-19:** Justin approved the Milestone 0 plan (`docs/implementation-plan.md`). He adopted the accepted technical review (Implementation Defaults v0.1) and all proposed defaults B1–B15 and N1–N3, with three clarifications (recorded under B7, B8 and N2). He authorized `git init` and Milestone 1.
 
 ## Blocking rulings (change engine outcomes)
@@ -126,8 +126,9 @@ Numbers are never changed here; these entries only fix interpretation.
 These are engineering choices made while coding. None changes a number. Justin accepted I1 and I4 on 2026-12-19.
 
 ### I1: Commerce from a restored occupied harbor is credited after its fee is paid
-- **Status:** Accepted (Justin, 2026-12-19). Can affect outcomes when capital is short.
+- **Status:** Accepted as the permanent rule for this prototype (Justin, Milestone 1 review, 2026-12-19). Can affect outcomes when capital is short.
 - **Source:** F§8, D5, B6.
+- **Ruling (Justin):** "Income is credited only after the occupation fee is successfully paid." This keeps the cost of maintaining an occupation real, and stops a restored harbor from paying its own upkeep in the round it becomes fully functional.
 - **Choice:** In phase 3, the +2 commercial capital from a restored harbor the nation occupies is credited only after that harbor's 2-capital occupation fee has been paid. The +2 therefore can't help pay its own fee. Commerce from neutral exclusive concessions is ordinary income and is credited before costs (B6).
 - **Why:** D5 makes every benefit of an occupied harbor depend on paying for the occupation.
 - **Alternative:** Credit it with the other income before costs.
@@ -142,8 +143,10 @@ These are engineering choices made while coding. None changes a number. Justin a
 - **Choice:** The group with the lowest id. Groups are identical in v0.1, so the choice can't change any outcome; it only keeps replays deterministic.
 
 ### I4: Shortfall payments stop at the first unpaid item
-- **Status:** Accepted (Justin, 2026-12-19). Detail of B6.
-- **Choice:** Under B6, payments stop at the first item that can't be paid, even if a cheaper later item (a home group costing 1) could still be paid. This is pinned in `upkeep.test.ts`.
+- **Status:** Accepted (Justin, Milestone 1 review, 2026-12-19). Detail of B6.
+- **Choice:** Under B6, payments stop at the first item that can't be paid, even if a cheaper later item (a home group costing 1) could still be paid.
+- **Ruling (Justin):** "Keep the strict sequential stop." The engine doesn't skip to a cheaper later item. A player who wants a different order can rearrange the payment list in their domestic orders; skipping automatically would hide the cost of foreign deployments.
+- **Test:** `upkeep.test.ts` ("stopping at the first item it cannot pay", and "a player may reorder payments")
 
 ## Change control
 
