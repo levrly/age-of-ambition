@@ -120,6 +120,30 @@ Numbers are never changed here; these entries only fix interpretation.
 - **Status:** Accepted.
 - **Ruling:** Objectives are stored and shown privately (see N2). They are evaluated for the debrief only and never scored.
 
+## Implementation notes (Milestone 1): for review, not yet approved
+
+These are engineering choices made while coding. None changes a number. I1 can change an outcome when a nation is short of capital, so it is flagged for Justin's review.
+
+### I1: Commerce from a restored occupied harbor is credited after its fee is paid
+- **Status:** Needs review (could affect outcomes).
+- **Source:** F§8, D5, B6.
+- **Choice:** In phase 3, the +2 commercial capital from a restored harbor the nation occupies is credited only after that harbor's 2-capital occupation fee has been paid. The +2 therefore can't help pay its own fee. Commerce from neutral exclusive concessions is ordinary income and is credited before costs (B6).
+- **Why:** D5 makes every benefit of an occupied harbor depend on paying for the occupation.
+- **Alternative:** Credit it with the other income before costs.
+- **Test:** `occupation.test.ts`
+
+### I2: Which phases do their work on entry
+- **Status:** Engineering only; no rule effect.
+- **Choice:** BRIEFING, RESOLUTION and FINAL do their work when the phase opens, so the facilitator can reveal the results while the phase is open. DIPLOMACY, DOMESTIC and ORDERS do their work when they close. The order of rule steps is exactly as in plan §4.
+
+### I3: Which group is lost in a contest
+- **Status:** Engineering only; no rule effect.
+- **Choice:** The group with the lowest id. Groups are identical in v0.1, so the choice can't change any outcome; it only keeps replays deterministic.
+
+### I4: Shortfall payments stop at the first unpaid item
+- **Status:** Recorded detail of B6.
+- **Choice:** Under B6, payments stop at the first item that can't be paid, even if a cheaper later item (a home group costing 1) could still be paid. This is pinned in `upkeep.test.ts`.
+
 ## Change control
 
 New rulings are added here with a date and source before code depends on them. Changes to numbers in the rulebook need a new scenario version; the engine doesn't change them on its own.

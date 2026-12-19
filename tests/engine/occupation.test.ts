@@ -130,6 +130,32 @@ describe('G10 Occupation and restoration', () => {
   });
 });
 
+describe('I1 Restored-harbor commerce follows the paid fee', () => {
+  it('credits +2 only after the occupation fee is paid, so it cannot fund that fee', () => {
+    const paid = new Sim();
+    paid.occupy('MARAVIA', 'IRON', 1, 'FUNCTIONAL');
+    paid.advanceTo('DOMESTIC');
+    paid.patch((g) => {
+      g.nations.IRON.inventory = stock(4, 0, 0, 0);
+    });
+    paid.advance();
+    // 4 − 2 (harbor group) − 2 (fee) + 2 (commerce) − 1 (home group) = 1
+    expect(paid.inv('IRON').capital).toBe(1);
+    expect(paid.nation('IRON').ledger.harborCommercialIncome).toBe(2);
+
+    const short = new Sim();
+    short.occupy('MARAVIA', 'IRON', 1, 'FUNCTIONAL');
+    short.advanceTo('DOMESTIC');
+    short.patch((g) => {
+      g.nations.IRON.inventory = stock(3, 0, 0, 0);
+    });
+    short.advance();
+    expect(short.harbor('MARAVIA').occupationUnpaidRound).toBe(1);
+    expect(short.nation('IRON').ledger.harborCommercialIncome).toBe(0);
+    expect(short.inv('IRON').capital).toBe(1);
+  });
+});
+
 describe('S3 Occupation refund edge', () => {
   it('refunds a renewal scheduled for next round, never activates it, keeps the interrupted term unrefunded and settled trades intact', () => {
     const s = new Sim();
