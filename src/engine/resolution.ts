@@ -82,6 +82,11 @@ export function runResolution(ctx: Ctx): void {
       }
       if (occupier) harbor.displaced = { nation: occupier, round: r };
       for (const gid of byNation[challenger]!) g.nations[challenger].groups.find((x) => x.id === gid)!.location = h;
+      harbor.control = { kind: 'OCCUPIED', by: challenger, capturedRound: r };
+      harbor.condition = 'DISRUPTED';
+      harbor.occupationPaidRound = null;
+      captured.push(h);
+      ctx.emit('HARBOR_CAPTURED', PUBLIC, { harbor: h, by: challenger, strength, defense, from: occupier ?? 'NEUTRAL', defenderLost: lost });
       // Existing rights canceled without refund; scheduled rights refunded in full (F§8, D3).
       for (const right of harbor.rights) {
         if (right.status === 'ACTIVE') {
@@ -96,11 +101,6 @@ export function runResolution(ctx: Ctx): void {
           ]);
         }
       }
-      harbor.control = { kind: 'OCCUPIED', by: challenger, capturedRound: r };
-      harbor.condition = 'DISRUPTED';
-      harbor.occupationPaidRound = null;
-      captured.push(h);
-      ctx.emit('HARBOR_CAPTURED', PUBLIC, { harbor: h, by: challenger, strength, defense, from: occupier ?? 'NEUTRAL', defenderLost: lost });
       headlines.push(`${name(challenger)} seizes ${hname(h)}${occupier ? ` from ${name(occupier)}` : ''}.`);
     } else {
       const lost = removeGroup(challenger, byNation[challenger]!);
