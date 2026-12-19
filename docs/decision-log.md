@@ -12,6 +12,7 @@ Numbers are never changed here; these entries only fix interpretation.
 
 ## Approval record
 
+- **2026-12-19:** Justin accepted Milestone 1 implementation notes I1 and I4.
 - **2026-12-19:** Justin approved the Milestone 0 plan (`docs/implementation-plan.md`). He adopted the accepted technical review (Implementation Defaults v0.1) and all proposed defaults B1–B15 and N1–N3, with three clarifications (recorded under B7, B8 and N2). He authorized `git init` and Milestone 1.
 
 ## Blocking rulings (change engine outcomes)
@@ -120,12 +121,12 @@ Numbers are never changed here; these entries only fix interpretation.
 - **Status:** Accepted.
 - **Ruling:** Objectives are stored and shown privately (see N2). They are evaluated for the debrief only and never scored.
 
-## Implementation notes (Milestone 1): for review, not yet approved
+## Implementation notes (Milestone 1)
 
-These are engineering choices made while coding. None changes a number. I1 can change an outcome when a nation is short of capital, so it is flagged for Justin's review.
+These are engineering choices made while coding. None changes a number. Justin accepted I1 and I4 on 2026-12-19.
 
 ### I1: Commerce from a restored occupied harbor is credited after its fee is paid
-- **Status:** Needs review (could affect outcomes).
+- **Status:** Accepted (Justin, 2026-12-19). Can affect outcomes when capital is short.
 - **Source:** F§8, D5, B6.
 - **Choice:** In phase 3, the +2 commercial capital from a restored harbor the nation occupies is credited only after that harbor's 2-capital occupation fee has been paid. The +2 therefore can't help pay its own fee. Commerce from neutral exclusive concessions is ordinary income and is credited before costs (B6).
 - **Why:** D5 makes every benefit of an occupied harbor depend on paying for the occupation.
@@ -141,7 +142,7 @@ These are engineering choices made while coding. None changes a number. I1 can c
 - **Choice:** The group with the lowest id. Groups are identical in v0.1, so the choice can't change any outcome; it only keeps replays deterministic.
 
 ### I4: Shortfall payments stop at the first unpaid item
-- **Status:** Recorded detail of B6.
+- **Status:** Accepted (Justin, 2026-12-19). Detail of B6.
 - **Choice:** Under B6, payments stop at the first item that can't be paid, even if a cheaper later item (a home group costing 1) could still be paid. This is pinned in `upkeep.test.ts`.
 
 ## Change control

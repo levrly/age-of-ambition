@@ -79,7 +79,9 @@ These are engineering fixtures. They are not evidence of balance and don't repla
 - **Fixture scripts:** I adjusted a few scripted commands where the engine rejected them correctly (for example, Meridian couldn't afford to arm three groups until it bartered grain for iron). No rules were changed.
 - **Plan vs build:** BRIEFING and RESOLUTION run on entry, not "on close" as the plan table said (decision log I2). The rule order is unchanged.
 
-## Needs human review
+## Human review
+
+**2026-12-19:** Justin accepted I1 and I4 as written.
 
 1. **I1 (could affect outcomes):** commerce from a restored occupied harbor (+2) is credited only after that harbor's occupation fee is paid, so it can't help pay the fee. Accept, or credit it with the other phase-3 income?
 2. **I4:** under B6, payments stop at the first item that can't be paid, even when a cheaper home-group payment would still fit. This matches the decision log wording; confirm it's what you intend.
