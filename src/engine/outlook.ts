@@ -7,7 +7,7 @@ import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
 import { rulesOf } from '../scenario/rulesets.js';
 import { harborBenefit } from './briefing.js';
 import { available } from './reservations.js';
-import { incomePoints, militaryPoints, reservesPoints } from './scoring.js';
+import { incomePoints, militaryPoints, reservesPoints, scoreFromInputs } from './scoring.js';
 import type { Game, NationId, Resource, Stock } from './types.js';
 import { HARBOR_IDS, NATION_IDS, RESOURCES } from './util.js';
 
@@ -29,6 +29,11 @@ export interface Opportunity {
 export interface Outlook {
   /** National Power by the final-scoring formula, applied to the last finished round only. */
   provisional: PowerParts | null;
+  /**
+   * Own final National Power, exactly as final scoring will compute it, once both sustained rounds (4 and 5) are
+   * recorded. Null before then. Uses only this nation's records.
+   */
+  final: Omit<PowerParts, 'round'> | null;
   /** This round, if domestic operations ran now with the default orders (all factories the stock allows). */
   projectedIncome: { total: number; lines: { label: string; amount: number }[] };
   /** Goods after this round's agreed trades settle. */
@@ -63,6 +68,21 @@ function lastPower(g: Game, n: NationId): PowerParts | null {
     military: militaryPoints(x.groupsPaid),
   };
   return { ...parts, total: parts.utilization + parts.income + parts.reserves + parts.harbors + parts.military };
+}
+
+function ownFinal(g: Game, n: NationId): Omit<PowerParts, 'round'> | null {
+  const [ra, rb] = S.scoring.sustainedRounds;
+  const a = g.history.find((h) => h.round === ra)?.nations[n];
+  const b = g.history.find((h) => h.round === rb)?.nations[n];
+  if (!a || !b) return null;
+  const x = scoreFromInputs(n, {
+    utilization: [a.utilization, b.utilization],
+    income: [a.netOperatingIncome, b.netOperatingIncome],
+    finalCapital: g.nations[n].inventory.capital,
+    harbors: Object.fromEntries(HARBOR_IDS.map((h) => [h, [a.harborPoints[h], b.harborPoints[h]]])) as Record<(typeof HARBOR_IDS)[number], [number, number]>,
+    paidGroupsAtEnd: b.groupsPaid,
+  });
+  return { utilization: x.utilizedInfrastructure, income: x.netIncomePoints, reserves: x.reserves, harbors: x.strategic, military: x.military, total: x.total };
 }
 
 /** Stock once this round's locked trades settle (incoming goods included; only valid before DOMESTIC). */
@@ -160,5 +180,5 @@ export function nationOutlook(g: Game, n: NationId): Outlook {
     ops.push({ kind: 'harbor', text: `A harbor agreement adds harbor points every round it is active (Secured access: ${S.tiers.SECURED.price} capital, 2 rounds).` });
   }
 
-  return { provisional: lastPower(g, n), projectedIncome: { total, lines }, expectedStock: stock, shortages, opportunities: g.phase === 'FINAL' ? [] : ops };
+  return { provisional: lastPower(g, n), final: ownFinal(g, n), projectedIncome: { total, lines }, expectedStock: stock, shortages, opportunities: g.phase === 'FINAL' ? [] : ops };
 }

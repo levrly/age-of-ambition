@@ -183,17 +183,34 @@ Nothing here has been changed in the rules. These are the decisions that would c
 5. **Caps and the last round.** Economy (50), reserves (10) and income (20) all hit their caps, so late capital and builds
    are wasted. Should round 5 have something worth spending on?
 
-## 5. Things I can build without changing any rule (awaiting a go-ahead)
+## 5. Screen fixes built after this report (no rule changes)
 
-1. **Explain the gap between the on-screen and final scores.** Label the on-screen number "if the game ended on this round
-   alone". From round 4, also show "projected final" using the real average of rounds 4 and 5.
-2. **Show each score part's maximum** (used infrastructure 20, income 20, reserves 10, each harbor 20, army 10) in the
-   National Power breakdown and on the rules page. Add the harbor tier scores (5/10/15/20) to the rules page.
-3. **Warn before Ready.** If you still have proposals waiting for your answer, or proposals of yours waiting on others,
-   pressing Ready asks you to confirm first.
-4. **Show what you can still spare** next to each offer: goods and shipping free after your promises.
-5. **Say how bid ties are broken,** on the rules page and the harbor screen, quoting the existing foundation rule.
-6. **Warn about the last round.** In round 5, builds and new harbor rights show a note that they won't take effect.
+Justin approved these on December 20, 2026. None changes a rule number.
+
+1. **The exact final score.**
+   - After round 5, "Your position" shows your exact final National Power: rounds 4 and 5 averaged, as the reveal
+     counts it.
+   - Earlier rounds are labelled "if the game were scored on round N alone", with a line explaining the averaging.
+   - A test checks that the number shown equals the revealed score for every nation, in 12 bot campaigns and both
+     simulated games.
+2. **The rules page lists every score part's maximum** and how it is earned. It also gives the harbor tier scores
+   (5/10/15/20) and the score for holding a captured harbor.
+3. **Ready asks first if proposals are still open.** It says how many trades are waiting for you and how many of yours
+   are waiting on others, then offers "Ready anyway" or "Keep negotiating".
+4. **Every offer waiting for your answer shows what you can still spare:** free goods and free shipping. It also says
+   when you don't hold enough of a good, or when that good is already promised in another trade.
+5. **The tie rule is stated** on the rules page and the harbor screen, with "bids stay secret until the phase ends".
+6. **Harbor notes for the last rounds.**
+   - In round 4, the harbor screen says rights bought now count half.
+   - In round 5, it says they score nothing.
+
+**Correction:** some findings came partly from my text view, not the game.
+- The browser already showed each score part's maximum ("Your position"), the tier scores and the tie rule (harbor tab).
+  My text view for the AI players left them out, so the findings in 3.1 and 3.2 about missing tier points, caps and
+  the tie rule partly reflect my setup.
+- The rules page itself did lack them, and the gap between the on-screen and final score was real.
+- The text view now matches the screen, including the new final-score line and Ready warning, so future simulations
+  won't repeat this.
 
 ## 6. Limits of this simulation
 

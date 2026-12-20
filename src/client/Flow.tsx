@@ -52,6 +52,12 @@ export function FlowBar({ view, token, serverNow, me }: { view: RoomView; token:
   const iAmReady = flow.ready.includes(me);
   const waitingOn = humans.filter((n) => !flow.ready.includes(n));
   const at = { round: p.round, phase: p.phase };
+  // Proposals still open this round expire when the phase ends: ask before Ready ends it for this player.
+  const open = (p.me?.trades ?? []).filter((t) => t.round === p.round && t.status === 'PROPOSED');
+  const toAnswer = open.filter((t) => t.requiredApprovers.includes(me) && !t.approvals.includes(me)).length;
+  const waitingOthers = open.length - toAnswer;
+  const [confirming, setConfirming] = useState(false);
+  useEffect(() => setConfirming(false), [p.round, p.phase]);
   const call = async (path: string, body: object) => {
     setErr(null);
     try {
@@ -101,10 +107,31 @@ export function FlowBar({ view, token, serverNow, me }: { view: RoomView; token:
             Close the phase
           </button>
         )}
-        <button className={`btn ${iAmReady ? 'ghost' : 'primary'}`} onClick={() => call('/api/ready', { ready: !iAmReady })}>
-          {iAmReady ? 'Not ready yet' : flow.stage === 'RESULTS' ? "I've read the results" : "I'm ready"}
+        <button
+          className={`btn ${iAmReady ? 'ghost' : 'primary'}`}
+          onClick={() => {
+            if (!iAmReady && flow.stage === 'NEGOTIATE' && open.length > 0 && !confirming) return setConfirming(true);
+            setConfirming(false);
+            return call('/api/ready', { ready: !iAmReady });
+          }}
+        >
+          {iAmReady ? 'Not ready yet' : confirming ? 'Ready anyway' : flow.stage === 'RESULTS' ? "I've read the results" : "I'm ready"}
         </button>
       </div>
+      {confirming && !iAmReady && (
+        <Notice kind="warn">
+          {[
+            toAnswer > 0 && `${toAnswer} trade${toAnswer === 1 ? ' is' : 's are'} waiting for your answer`,
+            waitingOthers > 0 && `${waitingOthers} of your proposals ${waitingOthers === 1 ? 'is' : 'are'} still waiting for the other side`,
+          ]
+            .filter(Boolean)
+            .join(', and ')}
+          . Proposals that are still open when the phase ends expire. Press <b>Ready anyway</b> if that's fine.{' '}
+          <button className="linklike" onClick={() => setConfirming(false)}>
+            Keep negotiating
+          </button>
+        </Notice>
+      )}
       {err && <Notice kind="err">{err}</Notice>}
     </div>
   );
@@ -194,7 +221,7 @@ export function FlowWhatNow({ view, me, goTo }: { view: RoomView; me: OwnNationV
   );
 }
 
-const PART_LABEL: [keyof NonNullable<NonNullable<OwnNationView['outlook']>['provisional']>, string, number][] = [
+const PART_LABEL: [Exclude<keyof NonNullable<NonNullable<OwnNationView['outlook']>['provisional']>, 'round' | 'total'>, string, number][] = [
   ['utilization', 'Economy in use', S.scoring.utilizedCap],
   ['income', 'Net income', S.scoring.incomeCap],
   ['reserves', 'Savings', S.scoring.reservesCap],
@@ -206,32 +233,47 @@ const PART_LABEL: [keyof NonNullable<NonNullable<OwnNationView['outlook']>['prov
 export function OutlookPanel({ me, round, over = false }: { me: OwnNationView; round: number; over?: boolean }) {
   const o = me.outlook;
   if (!o) return null;
+  const fin = o.final;
   const pv = o.provisional;
+  const shown = fin ?? pv;
+  const ra = S.scoring.sustainedRounds[0]!;
+  const rb = S.scoring.sustainedRounds[1]!;
   return (
     <Panel title="Your position" aside={<small className="muted">only you see this</small>} className="outlook">
       <div className="power">
         <div className="power-total">
-          <b>{pv ? fmt(pv.total) : '–'}</b>
-          <span>National Power{pv ? `, round ${pv.round}` : ''}</span>
+          <b>{shown ? fmt(shown.total) : '–'}</b>
+          <span>{fin ? 'Your final National Power' : pv ? `National Power if the game were scored on round ${pv.round} alone` : 'National Power'}</span>
         </div>
-        {pv ? (
+        {shown ? (
           <ul className="power-parts">
             {PART_LABEL.map(([k, label, cap]) => (
               <li key={k}>
                 <span>{label}</span>
                 <span className="bar">
-                  <i style={{ width: `${Math.min(100, (100 * (pv[k] as number)) / cap)}%` }} />
+                  <i style={{ width: `${Math.min(100, (100 * shown[k]) / cap)}%` }} />
                 </span>
                 <b>
-                  {fmt(pv[k] as number)}
+                  {fmt(shown[k])}
                   <small>/{cap}</small>
                 </b>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="muted small">Shown after round 1. The final score averages rounds 4 and 5 the same way.</p>
+          <p className="muted small">Shown after round 1. The final score averages rounds {ra} and {rb}.</p>
         )}
+        {fin && pv ? (
+          <p className="muted small">
+            This is exactly what final scoring counts: rounds {ra} and {rb} averaged, plus the capital you hold now. Round {pv.round} alone would have scored {fmt(pv.total)}.
+          </p>
+        ) : pv ? (
+          <p className="muted small">
+            {pv.round < ra
+              ? `The final score averages rounds ${ra} and ${rb}; earlier rounds only show where you stand.`
+              : `The final score averages rounds ${ra} and ${rb}, so this round counts half. Anything that starts in round ${rb} (a new harbor right, a new build) counts half too.`}
+          </p>
+        ) : null}
       </div>
       {o.projectedIncome.lines.length > 0 && (
         <>

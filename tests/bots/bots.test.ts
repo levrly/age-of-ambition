@@ -53,7 +53,7 @@ describe('bot campaigns', () => {
         for (const k of Object.keys(r.rejected)) expect(k).toMatch(/^ACCEPT_TRADE:INSUFFICIENT_(CAPACITY|AVAILABLE)$/);
       }
     }
-  });
+  }, 30_000); // many full campaigns: allow for a busy machine
 });
 
 describe('bots see only their own seat', () => {

@@ -198,17 +198,19 @@ export function HowToPlay({ onClose, rules: version }: { onClose: () => void; ru
         </p>
         <ul>
           <li>
-            <b>Economy (up to 50):</b> farms, mines, wells and factories that are actually used, steady income each round, and the capital you save.
+            <b>Economy (up to 50):</b> farms, mines, wells and factories that are actually used (up to {S.scoring.utilizedCap}: {S.scoring.utilizedPointsPerFactory} per factory run, {S.scoring.utilizedPointsPerUnit} per unit of this round's production you use, trade away or sell), steady income each round (up to {S.scoring.incomeCap}: {S.scoring.incomePointsPerCapital} per capital of net income), and the capital you save (up to {S.scoring.reservesCap}: 1 per {S.scoring.reservesCapitalPerPoint} capital). Capital beyond {S.scoring.reservesCap * S.scoring.reservesCapitalPerPoint} adds nothing.
           </li>
           <li>
-            <b>Harbors (up to 40):</b> rights at, or control of, Maravia and Estoria. Better rights score more.
+            <b>Harbors (up to 40):</b> rights at, or control of, Maravia and Estoria, up to {S.scoring.harborCap} each. Your best right at a harbor scores: ordinary access {T.ORDINARY.score}, secured {T.SECURED.score}, preferential {T.PREFERENTIAL.score}, primary {T.PRIMARY.score}. Holding a captured harbor scores {S.occupation.disrupted.score} while damaged, {S.occupation.restored.score} once repaired.
           </li>
           <li>
-            <b>Army (up to 10):</b> task groups you have paid for and still hold at the end.
+            <b>Army (up to {S.scoring.militaryCap}):</b> {S.scoring.pointsPerGroup} for each task group you have paid for and still hold at the end.
           </li>
         </ul>
         {v2 ? (
-          <p>You see your own National Power after every round (the same formula, applied to the last round). Rivals' scores stay hidden until the end. Each nation also has a secret objective: it scores nothing, but it is revealed at the end.</p>
+          <p>
+            You see your own National Power after every round: what you would score if the game were scored on that round alone. The final score <b>averages rounds {S.scoring.sustainedRounds.join(' and ')}</b>, so a harbor right that only starts in round {S.scoring.sustainedRounds[1]} counts half. After round {S.rounds} your screen shows your exact final score. Rivals' scores stay hidden until the end. Each nation also has a secret objective: it scores nothing, but it is revealed at the end.
+          </p>
         ) : <p>Exact scores stay hidden until the end. After rounds {S.scoring.standingsRounds.join(' and ')} everyone sees who is high, middle or low. Each nation also has a secret objective: it scores nothing, but it is revealed at the end.</p>}
 
         <h3>Your economy</h3>
@@ -379,6 +381,7 @@ export function HowToPlay({ onClose, rules: version }: { onClose: () => void; ru
               <th>Price</th>
               <th>Lasts</th>
               <th>Gives each round</th>
+              <th>Score</th>
             </tr>
           </thead>
           <tbody>
@@ -387,12 +390,14 @@ export function HowToPlay({ onClose, rules: version }: { onClose: () => void; ru
               <td>{T.ORDINARY.price} capital</td>
               <td>{T.ORDINARY.term} round</td>
               <td>+{T.ORDINARY.capacity} shipping</td>
+              <td>{T.ORDINARY.score}</td>
             </tr>
             <tr>
               <td>Secured access</td>
               <td>{T.SECURED.price} capital</td>
               <td>{T.SECURED.term} rounds</td>
               <td>+{T.SECURED.capacity} shipping</td>
+              <td>{T.SECURED.score}</td>
             </tr>
             <tr>
               <td>Preferential concession</td>
@@ -401,6 +406,7 @@ export function HowToPlay({ onClose, rules: version }: { onClose: () => void; ru
               <td>
                 +{T.PREFERENTIAL.capacity} shipping, +{T.PREFERENTIAL.commerce} capital
               </td>
+              <td>{T.PREFERENTIAL.score}</td>
             </tr>
             <tr>
               <td>Primary concession</td>
@@ -409,10 +415,13 @@ export function HowToPlay({ onClose, rules: version }: { onClose: () => void; ru
               <td>
                 +{T.PRIMARY.capacity} shipping, +{T.PRIMARY.commerce} capital
               </td>
+              <td>{T.PRIMARY.score}</td>
             </tr>
           </tbody>
         </table>
-        <p>Anyone can buy access. Each harbor has only one concession at a time: the highest bid wins it, and losing bids pay nothing.</p>
+        <p>
+          Anyone can buy access. Each harbor has only one concession at a time: the highest bid wins it (on a tie, the bid that was locked in first), and losing bids pay nothing. Bids are secret until the phase ends. Rights bought in round {S.rounds} start after the game is over, so they score nothing.
+        </p>
 
         <h3>Army</h3>
         <ul>

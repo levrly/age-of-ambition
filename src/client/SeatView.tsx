@@ -282,10 +282,15 @@ const ASSET_PLURAL = { farm: 'farms', mine: 'mines', well: 'oil wells', factory:
 
 // ---------------- Trade ----------------
 
-function TradeCard({ t, me, send, live }: { t: Trade; me: NationId; send: Send; live: boolean }) {
+function TradeCard({ t, me, send, live, spare }: { t: Trade; me: NationId; send: Send; live: boolean; spare?: { available: Stock; held: Stock; ship: number } }) {
   const { msg, show } = useOutcome();
   const [a, b] = t.parties;
   const approved = t.approvals.includes(me);
+  // Before accepting: what this player can still give, after everything already promised.
+  const mine = t.outbound[me] ?? ZERO;
+  const short = spare ? STOCK_KEYS.filter((k) => (mine[k] ?? 0) > spare.available[k]) : [];
+  const lacking = spare ? short.filter((k) => (mine[k] ?? 0) > spare.held[k]) : [];
+  const promised = short.filter((k) => !lacking.includes(k));
   return (
     <div className={`trade status-${t.status}`}>
       <div className="trade-head">
@@ -323,6 +328,14 @@ function TradeCard({ t, me, send, live }: { t: Trade; me: NationId; send: Send; 
           {t.status === 'LOCKED' && t.cancelVotes.length > 0 && <span className="muted"> · cancel votes: {t.cancelVotes.map((n) => SHORT[n]).join(', ')}</span>}
         </div>
       </div>
+      {live && spare && t.status === 'PROPOSED' && !approved && t.parties.includes(me) && (
+        <div className={`muted small spare ${short.length ? 'warn' : ''}`}>
+          You can still spare: <StockLine s={spare.available} hideZero /> · {spare.ship} free shipping.
+          {lacking.length > 0 && <> You don't have enough {lacking.join(' or ')} for this trade.</>}
+          {promised.length > 0 && <> Your {promised.join(' and ')} for this trade is already promised in another trade.</>}
+          {t.units > 0 && !t.carrier && <> This trade needs {t.units} shipping between the two of you.</>}
+        </div>
+      )}
       {live && (
         <div className="trade-actions">
           {t.status === 'PROPOSED' && !approved && (
@@ -407,7 +420,7 @@ function TradeTab({ p, me, send, seated, bots }: { p: Projection; me: OwnNationV
       {waitingMe.length > 0 && (
         <Panel title={`Waiting for you (${waitingMe.length})`} className="attention">
           {waitingMe.map((t) => (
-            <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} />
+            <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} spare={{ available: me.available, held: me.inventory, ship: me.shipping.available }} />
           ))}
         </Panel>
       )}
@@ -487,14 +500,14 @@ function TradeTab({ p, me, send, seated, bots }: { p: Projection; me: OwnNationV
       {locked.length > 0 && (
         <Panel title="Agreed: delivered when this phase ends">
           {locked.map((t) => (
-            <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} />
+            <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} spare={{ available: me.available, held: me.inventory, ship: me.shipping.available }} />
           ))}
         </Panel>
       )}
       {waitingOthers.length > 0 && (
         <Panel title="Waiting for others">
           {waitingOthers.map((t) => (
-            <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} />
+            <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} spare={{ available: me.available, held: me.inventory, ship: me.shipping.available }} />
           ))}
         </Panel>
       )}
@@ -611,7 +624,11 @@ function HarborsTab({ p, me, send }: { p: Projection; me: OwnNationView; send: S
   return (
     <div className="stack">
       {p.phase !== 'DIPLOMACY' && <Notice kind="info">Harbor requests and bids are made during Diplomacy.</Notice>}
-      {p.phase === 'DIPLOMACY' && <Notice kind="info">Exclusive slots go to the highest bid at phase close (earlier lock wins a tie). Losing bids pay nothing. A new request at the same harbor replaces your earlier one.</Notice>}
+      {p.phase === 'DIPLOMACY' && <Notice kind="info">Exclusive slots go to the highest bid at phase close (on a tie, the bid locked in first wins). Bids stay secret until then. Losing bids pay nothing. A new request at the same harbor replaces your earlier one.</Notice>}
+      {p.phase === 'DIPLOMACY' && p.round === S.rounds && <Notice kind="warn">Final round: rights bought now would start in round {S.rounds + 1}, after the game ends, so they score nothing.</Notice>}
+      {p.phase === 'DIPLOMACY' && p.round === S.rounds - 1 && (
+        <Notice kind="info">Rights bought now start in round {S.rounds}. The final harbor score averages rounds {S.scoring.sustainedRounds.join(' and ')}, so they count half.</Notice>
+      )}
       {HARBORS.map((h) => (
         <HarborCard key={h} h={h} p={p} me={me} send={send} />
       ))}

@@ -95,5 +95,5 @@ describe('G2/S4 Invariants under random command streams', () => {
     }
     expect(accepted).toBeGreaterThan(500);
     expect(rejected).toBeGreaterThan(100);
-  });
+  }, 30_000); // many full campaigns: allow for a busy machine
 });

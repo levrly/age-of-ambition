@@ -110,7 +110,11 @@ function render(v: RoomView, opts: { newTalkOnly: boolean }): string {
   if (o) {
     if (o.provisional) {
       const q = o.provisional;
-      out.push(`YOUR NATIONAL POWER after round ${q.round}: ${q.total} (used infrastructure ${q.utilization}, income ${q.income}, reserves ${q.reserves}, harbors ${q.harbors}, army ${q.military})`);
+      const parts = (x: { utilization: number; income: number; reserves: number; harbors: number; military: number }) =>
+        `economy in use ${x.utilization}/20, net income ${x.income}/20, savings ${x.reserves}/10, harbors ${x.harbors}/40, paid army ${x.military}/10`;
+      if (o.final) out.push(`YOUR FINAL NATIONAL POWER: ${o.final.total} (${parts(o.final)}). Exactly what final scoring counts: rounds 4 and 5 averaged. Round ${q.round} alone would score ${q.total}.`);
+      else
+        out.push(`NATIONAL POWER if the game were scored on round ${q.round} alone: ${q.total} (${parts(q)}). ${q.round < 4 ? 'The final score averages rounds 4 and 5.' : 'The final score averages rounds 4 and 5, so this round counts half.'}`);
     }
     out.push(`INCOME THIS ROUND if you run every factory you can: ${o.projectedIncome.total >= 0 ? '+' : ''}${o.projectedIncome.total} capital (${o.projectedIncome.lines.map((l) => `${l.label} ${l.amount >= 0 ? '+' : ''}${l.amount}`).join('; ')})`);
     out.push(`GOODS AFTER THIS ROUND'S AGREED TRADES: ${stock(o.expectedStock)}`);
@@ -125,12 +129,19 @@ function render(v: RoomView, opts: { newTalkOnly: boolean }): string {
     out.push(`  ${h.name}: ${h.control === 'NEUTRAL' ? 'neutral' : `held by ${who(h.control)}`}, ${h.condition.toLowerCase()}` +
       (rights.length ? ` · rights: ${rights.map((r) => `${who(r.holder)} ${r.tier.toLowerCase()} rounds ${r.startRound}-${r.endRound} (${r.status.toLowerCase()})`).join('; ')}` : ' · no rights held'));
   }
+  if (stage === 'NEGOTIATE') {
+    out.push('  Harbor rights (start next round): ordinary 1 capital, 1 round, score 5 · secured 3, 2 rounds, score 10 · preferential bid>=3, 2 rounds, score 15 · primary bid>=6, 2 rounds, score 20. Bids are secret; highest wins, a tie goes to the bid locked in first.');
+    if (p.round === 5) out.push('  Final round: rights bought now start in round 6, after the game ends, so they score nothing.');
+    if (p.round === 4) out.push('  Rights bought now start in round 5; the final harbor score averages rounds 4 and 5, so they count half.');
+  }
   out.push(`ARMIES (public): ${Object.values(p.nations).map((n) => `${n.id === me ? 'you' : n.id} home ${n.groups.HOME}, Maravia ${n.groups.MARAVIA}, Estoria ${n.groups.ESTORIA}`).join(' | ')}`);
   if (p.standings.length) out.push(`PUBLIC STANDINGS: ${p.standings.map((s) => `after r${s.round}: ${Object.entries(s.labels).map(([n, l]) => `${who(n)} ${l}`).join(', ')}`).join(' | ')}`);
   out.push('');
   const trades = m.trades.filter((t) => t.round === p.round);
   out.push(`TRADES THIS ROUND involving you: ${trades.length ? '' : 'none'}`);
   for (const t of trades) out.push(tradeLine(t, p.round));
+  if (stage === 'NEGOTIATE' && trades.some((t) => t.status === 'PROPOSED' && !t.approvals.includes(me)))
+    out.push(`  You can still spare: ${stock(m.available)} · ${m.shipping.available} free shipping. Open proposals expire when the phase ends.`);
   const reqs = m.harborRequests.filter((q) => q.round === p.round);
   if (reqs.length) out.push(`YOUR HARBOR BIDS: ${reqs.map((q) => `${q.harbor} ${q.tier.toLowerCase()} ${q.amount} capital [${q.status}]`).join('; ')}`);
   const q = v.seatFlow?.queued;
@@ -276,7 +287,7 @@ const HELP = `Seat commands (prefix every one with: npx tsx scripts/sim/seat.ts 
   army G1=hold G2=attack:MARAVIA G3=withdraw                             group ids are on your screen
   build factory=1 merchant=1 group=1 farm=1 mine=1 well=1 [restore=MARAVIA]
  Any phase:
-  ready | unready | extend (add 30 seconds, once per phase)
+  ready [anyway] | unready | extend (add 30 seconds, once per phase)
   close                         after the clock reaches 0:00, end the phase for everyone (unready players' unsaved choices are skipped)
  After the game:
   debrief "your answers"        answer the facilitator's questions`;
@@ -407,6 +418,10 @@ async function main() {
     }
     case 'ready':
     case 'unready': {
+      const openTrades = v.projection.me!.trades.filter((t) => t.round === v.projection.round && t.status === 'PROPOSED');
+      if (cmd === 'ready' && stage === 'NEGOTIATE' && openTrades.length && rest[0] !== 'anyway') {
+        return console.log(`${openTrades.length} trade proposal(s) are still open (${openTrades.map((t) => t.id).join(', ')}). Open proposals expire when the phase ends. Use \`ready anyway\` if that's fine.`);
+      }
       const r = await post('/api/ready', { ready: cmd === 'ready', round: v.projection.round, phase: v.projection.phase });
       log({ round: v.projection.round, stage, kind: cmd, ok: r['ok'], message: r['message'] ?? null });
       msg = r['ok'] ? (cmd === 'ready' ? 'OK: you are ready. Use `wait` until the phase changes or someone talks to you.' : 'OK: not ready.') : `REFUSED: ${String(r['message'])}`;
