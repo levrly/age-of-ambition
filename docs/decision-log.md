@@ -237,3 +237,43 @@ simulated games replay to their recorded fingerprints.
 ## Change control
 
 New rulings are added here with a date and source before code depends on them. Changes to numbers in the rulebook need a new scenario version; the engine doesn't change them on its own.
+
+## Single-player milestone (December 20, 2026): no rule effect
+
+Decided by Justin on December 20, 2026. The design chat and the Manus brief "Get Justin playing" approved the milestone.
+
+- **S1. Computer levels.**
+  - **Steady** is the original policy, and its decisions are unchanged seed for seed (tested).
+  - **Competitive** chooses differently among the same legal moves:
+    - harbor rights only when they would cover a scored round;
+    - concession bids when it can afford them;
+    - its first factory before an army;
+    - a second task group early;
+    - fuel bought for an attack, and attacks on neutral or lightly held harbors in rounds 2–4;
+    - spare grain offered to nations without farms.
+
+  Both levels read only their own seat's view (tested).
+
+  *Simulation only, 200 computer-only games under v0.2, all four seats at one level:*
+
+  | Measure | Steady | Competitive |
+  |---|---|---|
+  | Attacks per game | 0.22 | 0.78 |
+  | Harbor rights per game | 4.6 | 5.7 |
+  | Games where a nation got stuck | 13 | 8 |
+  | Iron win share | 37% | 28% |
+  | Meridian win share | 4% | 6% |
+  | Continental win share | 24% | 33% |
+  | Azhar win share | 36% | 33% |
+
+  This says nothing about whether the game is fun, or about balance with people playing. Meridian rarely wins at either
+  level; that finding is noted, not acted on.
+- **S2. Solo games have no clock.** You press Ready when you're done. Group games keep the approved timer rule V7.
+- **S3. Prompts and hints** use only the player's own state, the public starting table and the rule numbers. Each one
+  names its sources. Better information about rivals, from newspapers or embassies, is recorded as a future design
+  idea and is not built.
+- **Solo lifecycle.**
+  - Start Solo archives the previous game, and Earlier games can reopen it.
+  - Flag this moment saves one sentence locally, with the game position.
+  - The solo controls exist only on the solo launcher (`npm run play`, this machine only), so a group room can't be
+    reset through them.

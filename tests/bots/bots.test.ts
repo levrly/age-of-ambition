@@ -57,12 +57,12 @@ describe('bot campaigns', () => {
 });
 
 describe('bots see only their own seat', () => {
-  for (const v of [RULES_V0_1, RULES_V0_2]) {
-    it(`decide the same whatever rivals privately hold (${v.version})`, () => {
+  for (const [v, level] of [[RULES_V0_1, 'steady'], [RULES_V0_2, 'steady'], [RULES_V0_2, 'competitive']] as const) {
+    it(`decide the same whatever rivals privately hold (${v.version}, ${level})`, () => {
       const s = midGame(v.version);
       for (const seat of NATIONS) {
-        const pers = personalityFor(5, seat);
-        for (const step of ['propose', 'respond'] as const) {
+        const pers = personalityFor(5, seat, level);
+        for (const step of ['propose', 'respond', 'domestic', 'orders'] as const) {
           const a = botDecide(projectFor(s.game, seat), step, pers, 5);
           const b = botDecide(projectFor(scramble(s.game, seat), seat), step, pers, 5);
           expect(b).toEqual(a);
@@ -102,5 +102,28 @@ describe('v0.2 own-nation outlook hints', () => {
     const grain = o.opportunities.find((x) => x.text.includes('spare grain'));
     expect(grain?.text).toContain('Iron Republic');
     expect(grain?.text).not.toMatch(/Meridian|Azhar/);
+  });
+});
+
+describe('Competitive computer players (decision S1)', () => {
+  const all = (level: 'steady' | 'competitive') => Object.fromEntries(NATIONS.map((n) => [n, level]));
+  it('use the army and harbors more than Steady, under the same rules, and repeat exactly', () => {
+    let attacks = { steady: 0, competitive: 0 };
+    let concessions = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const st = runCampaign(RULES_V0_2.version, seed, all('steady'));
+      const co = runCampaign(RULES_V0_2.version, seed, all('competitive'));
+      expect(runCampaign(RULES_V0_2.version, seed, all('competitive'))).toEqual(co);
+      attacks.steady += st.attacks;
+      attacks.competitive += co.attacks;
+      concessions += co.harborRights;
+      for (const k of Object.keys(co.rejected)) expect(k).toMatch(/^ACCEPT_TRADE:INSUFFICIENT_(CAPACITY|AVAILABLE)$/);
+    }
+    expect(attacks.competitive).toBeGreaterThan(attacks.steady);
+    expect(concessions).toBeGreaterThan(0);
+  }, 30_000);
+
+  it('leave Steady unchanged: the default level is Steady', () => {
+    for (let seed = 1; seed <= 5; seed++) expect(runCampaign(RULES_V0_2.version, seed, all('steady'))).toEqual(runCampaign(RULES_V0_2.version, seed));
   });
 });

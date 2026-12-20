@@ -18,7 +18,18 @@ export interface Personality {
   unitPrice: 1 | 2;
   /** 0..1: how readily the bot buys harbor access. */
   harborAppetite: number;
+  /**
+   * Competitive level (decision S1, Milestone 2). Absent for Steady, whose decisions are unchanged. It changes only
+   * how the bot chooses among legal moves, never a rule or what it can see:
+   * - harbor rights timed for the scored rounds, bidding for concessions when it can afford them;
+   * - a second task group early, and attacks on neutral or lightly held harbors in rounds 2-4 when it can pay;
+   * - spare grain offered to nations without farms;
+   * - trade prices nearer the outside market.
+   */
+  competitive?: true;
 }
+
+export type BotLevel = 'steady' | 'competitive';
 
 export type BotStep = 'propose' | 'respond' | 'domestic' | 'orders';
 
@@ -44,9 +55,41 @@ export function rng(seed: number): () => number {
   };
 }
 
-export function personalityFor(seed: number, nation: NationId): Personality {
+export function personalityFor(seed: number, nation: NationId, level: BotLevel = 'steady'): Personality {
   const r = rng(seed * 7919 + NATIONS.indexOf(nation) * 104729 + 1);
-  return { aggression: Math.round(r() * 100) / 100, unitPrice: r() < 0.5 ? 1 : 2, harborAppetite: Math.round(r() * 100) / 100 };
+  const p: Personality = { aggression: Math.round(r() * 100) / 100, unitPrice: r() < 0.5 ? 1 : 2, harborAppetite: Math.round(r() * 100) / 100 };
+  if (level === 'competitive') return { aggression: Math.max(0.7, p.aggression), unitPrice: 2, harborAppetite: 1, competitive: true };
+  return p;
+}
+
+/** Whether the exclusive (concession) slot at a harbor is empty or expiring, from the public rights list. */
+function slotOpen(p: Projection, h: Projection['harbors'][keyof Projection['harbors']]): boolean {
+  return !h.rights.some((x) => S.tiers[x.tier].exclusive && (x.status === 'ACTIVE' || x.status === 'SCHEDULED') && x.endRound > p.round);
+}
+
+/** Competitive harbor request: only when the right would cover a scored round; the best tier it can afford. */
+function competitiveHarbor(p: Projection, r: () => number): CommandBody | null {
+  const m = me(p);
+  const [ra, rb] = S.scoring.sustainedRounds as [number, number];
+  const from = p.round + 1;
+  if (from > rb || from + 1 < ra) return null; // would score nothing: keep the capital
+  if (m.harborRequests.some((q) => q.status === 'STANDING')) return null;
+  const covers = (h: (typeof p.harbors)[keyof typeof p.harbors]) =>
+    h.rights.some((x) => x.holder === m.id && (x.status === 'ACTIVE' || x.status === 'SCHEDULED') && x.endRound >= rb);
+  const open = Object.values(p.harbors).filter((h) => h.control === 'NEUTRAL' && !covers(h));
+  if (!open.length) return null;
+  const reserve = m.groups.length * S.military.homeUpkeep + 3;
+  const spend = m.available.capital - reserve;
+  const h = open[Math.floor(r() * open.length)]!;
+  if (slotOpen(p, h)) {
+    for (const tier of ['PRIMARY', 'PREFERENTIAL'] as const) {
+      const min = S.tiers[tier].minBid!;
+      if (spend >= min) return { type: 'SUBMIT_HARBOR_REQUEST', payload: { harbor: h.id, tier, amount: Math.min(spend, min + 1) } };
+    }
+  }
+  const held = h.rights.some((x) => x.holder === m.id && (x.status === 'ACTIVE' || x.status === 'SCHEDULED') && x.endRound >= p.round + 1 && S.tiers[x.tier].rank >= S.tiers.SECURED.rank);
+  if (!held && spend >= S.tiers.SECURED.price!) return { type: 'SUBMIT_HARBOR_REQUEST', payload: { harbor: h.id, tier: 'SECURED', amount: S.tiers.SECURED.price! } };
+  return null;
 }
 
 function me(p: Projection) {
@@ -126,6 +169,11 @@ function proposeTrades(p: Projection, pers: Personality, r: () => number, humans
   const rules = rulesFor(p.scenarioVersion);
   const s = expected(p);
   const n = needs(p, s);
+  if (pers.competitive) {
+    // Fuel for an attack: each attacking group burns fuel, on top of what the factories need.
+    const ready = m.groups.filter((g) => g.location === 'HOME').length >= S.neutralDefense + 1;
+    if (ready && p.round >= 2 && p.round < S.rounds) n.fuel = Math.max(n.fuel, m.assets.factory * S.factory.fuel + (S.neutralDefense + 1) * S.military.fuelPerAttackingGroup - s.fuel);
+  }
   const out: CommandBody[] = [];
   const open = m.trades.filter((t) => t.proposer === m.id && (t.status === 'PROPOSED' || t.status === 'LOCKED'));
   if (open.length >= 2) return out;
@@ -165,6 +213,21 @@ function proposeTrades(p: Projection, pers: Personality, r: () => number, humans
       out.push({ type: 'PROPOSE_TRADE', payload: { counterparty: cp, give: { [good]: qty }, receive: { capital: qty * pers.unitPrice }, ...carrierFor(cp, qty) } });
       break;
     }
+  }
+  if (pers.competitive) {
+    // Spare grain to nations that grow none (public starting table).
+    const spareGrain = s.grain - keep(p, 'grain');
+    if (out.length + open.length < 2 && spareGrain >= 2) {
+      const buyers = NATIONS.filter((x) => x !== m.id && humansOrBots.includes(x) && S.nations[x].farms === 0);
+      if (buyers.length) {
+        const cp = buyers[Math.floor(r() * buyers.length)]!;
+        const qty = Math.min(spareGrain, 3);
+        out.push({ type: 'PROPOSE_TRADE', payload: { counterparty: cp, give: { grain: qty }, receive: { capital: qty }, ...carrierFor(cp, qty) } });
+      }
+    }
+    const h = competitiveHarbor(p, r);
+    if (h) out.push(h);
+    return out;
   }
   // Harbor access for points.
   const holds = Object.values(p.harbors).some((h) => h.rights.some((x) => x.holder === m.id && (x.status === 'ACTIVE' || x.status === 'SCHEDULED') && x.endRound > p.round));
@@ -249,7 +312,8 @@ function orders(p: Projection, pers: Personality, r: () => number): CommandBody[
   const upkeepNext = home.length * S.military.homeUpkeep + abroad.length * S.military.foreignUpkeep;
   if (abroad.length && av.capital < upkeepNext + 2) for (const g of abroad) assignments[g.id] = 'WITHDRAW';
   const need = S.neutralDefense + 1;
-  if (!last && p.round >= 2 && r() < pers.aggression && home.length >= need && av.fuel >= need && av.capital >= 8) {
+  const attackRoll = pers.competitive ? p.round <= S.rounds - 1 : r() < pers.aggression;
+  if (!last && p.round >= 2 && attackRoll && home.length >= need && av.fuel >= need && av.capital >= 8) {
     const targets = Object.values(p.harbors).filter((h) => h.control === 'NEUTRAL' || (h.control !== m.id && p.nations[h.control].groups[h.id] < need));
     if (targets.length) {
       const h = targets[Math.floor(r() * targets.length)]!;
@@ -264,7 +328,10 @@ function orders(p: Projection, pers: Personality, r: () => number): CommandBody[
     const can = (k: keyof typeof S.investments) => av.capital - S.investments[k].capital >= reserve && av.iron >= S.investments[k].iron;
     const producesInput = S.nations[m.id].mines + S.nations[m.id].wells > 0;
     let pick: keyof typeof S.investments | null = null;
-    if (pers.aggression > 0.6 && m.groups.length < 3 && can('group')) pick = 'group';
+    if (pers.competitive && m.assets.factory === 0 && can('factory')) pick = 'factory';
+    else if (pers.competitive && m.groups.length < need && p.round <= 3 && can('group')) pick = 'group';
+    else if (pers.competitive && producesInput && m.assets.factory < 2 && can('factory')) pick = 'factory';
+    else if (pers.aggression > 0.6 && m.groups.length < 3 && can('group')) pick = 'group';
     else if (producesInput && m.assets.factory < 2 && can('factory')) pick = 'factory';
     else if (m.canBuild.well && can('well')) pick = 'well';
     else if (m.canBuild.mine && can('mine')) pick = 'mine';

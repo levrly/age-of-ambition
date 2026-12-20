@@ -1393,3 +1393,22 @@ input {
   align-items: center;
   gap: 8px;
 }
+.level-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 10px;
+  font-size: 0.9rem;
+}
+.level-pick > span {
+  font-weight: 700;
+}
+.level-pick label {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  cursor: pointer;
+}
+.level-pick small {
+  color: var(--ink-2);
+}

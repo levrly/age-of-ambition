@@ -16,7 +16,7 @@ import { apply, createGame } from '../engine/engine.js';
 import { previewDomestic, projectFor, type DomesticPreview, type Viewer } from '../engine/projection.js';
 import { replay, stateHash, type Fixture, type FixtureCommand } from '../engine/replay.js';
 import type { Command, CommandBody, DomesticOrders, Game, InvestmentOrders, MilitaryOrders, NationId, Phase } from '../engine/types.js';
-import { botDecide, personalityFor, type BotStep } from '../bots/simple-bot.js';
+import { botDecide, personalityFor, type BotLevel, type BotStep } from '../bots/simple-bot.js';
 import { NATION_IDS } from '../scenario/meridian-strait.v0_1.js';
 import { RULES_V0_1_VERSION, rulesFor } from '../scenario/rulesets.js';
 import type { Clock, FlowMeta, RoomMeta, RoomView, SeatFlow, Stage } from './protocol.js';
@@ -107,8 +107,7 @@ interface FlowState {
   solo?: { level: BotLevel };
 }
 
-/** Computer-player strength (decision S1). Steady is the original policy. */
-export type BotLevel = 'steady' | 'competitive';
+export type { BotLevel };
 
 export interface RoomOptions {
   saveFile?: string;
@@ -446,7 +445,7 @@ export class Room {
 
   private botStep(n: NationId, step: BotStep) {
     const f = this.flow!;
-    const d = botDecide(projectFor(this.game, n), step, personalityFor(f.seed, n), f.seed, this.players());
+    const d = botDecide(projectFor(this.game, n), step, personalityFor(f.seed, n, f.solo?.level ?? 'steady'), f.seed, this.players());
     for (const c of d.commands) {
       const r = this.applyAs(n, c.type, 'payload' in c ? c.payload : undefined);
       // A computer player can't see its partner's free shipping or uncommitted goods. When its acceptance is

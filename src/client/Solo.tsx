@@ -22,6 +22,7 @@ const STAGE_NAME: Record<string, string> = { LOBBY: 'starting', NEGOTIATE: 'Nego
 
 export function SoloHome({ status, onPlay, refresh }: { status: SoloStatus; onPlay: (s: Session) => void; refresh: () => void }) {
   const [nation, setNation] = useState<NationId | null>(null);
+  const [level, setLevel] = useState<'steady' | 'competitive'>('steady');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const cur = status.current;
@@ -77,10 +78,24 @@ export function SoloHome({ status, onPlay, refresh }: { status: SoloStatus; onPl
             </button>
           ))}
         </div>
+        <div className="level-pick" role="radiogroup" aria-label="Computer players">
+          <span>Computer players:</span>
+          {(
+            [
+              ['steady', 'Steady', 'Trade sensibly, rarely fight. Good for learning the economy.'],
+              ['competitive', 'Competitive', 'Bid for concessions, time harbor rights for the scored rounds, and attack weakly held harbors.'],
+            ] as const
+          ).map(([k, label, hint]) => (
+            <label key={k} className={level === k ? 'on' : ''} title={hint}>
+              <input type="radio" name="level" checked={level === k} onChange={() => setLevel(k)} />
+              <b>{label}</b> <small>{hint}</small>
+            </label>
+          ))}
+        </div>
         {cur && nation && <Notice kind="info">{inProgress ? 'Your game in progress' : 'Your last game'} is kept under Earlier games, and you can reopen it there.</Notice>}
         {err && <Notice kind="err">{err}</Notice>}
         <div className="join-actions">
-          <button className="btn primary" disabled={!nation || busy} onClick={() => go('/api/solo/start', { nation, level: 'steady' })}>
+          <button className="btn primary" disabled={!nation || busy} onClick={() => go('/api/solo/start', { nation, level })}>
             {nation ? `Play as ${S.nations[nation].name}` : 'Pick a nation'}
           </button>
           <HowToPlayButton className="btn ghost" rules={RULES_V0_2.version} />
@@ -93,7 +108,7 @@ export function SoloHome({ status, onPlay, refresh }: { status: SoloStatus; onPl
               {status.archive.map((a) => (
                 <li key={a.file}>
                   <span>
-                    {a.nation ? SHORT[a.nation] : '?'} · {a.over ? 'finished' : `round ${a.round}, ${STAGE_NAME[a.phase] ?? a.phase}`}
+                    {a.nation ? SHORT[a.nation] : '?'} · {a.level} · {a.over ? 'finished' : `round ${a.round}, ${STAGE_NAME[a.phase] ?? a.phase}`}
                     {a.scores && a.nation && ` · you scored ${Math.round((a.scores[a.nation] ?? 0) * 10) / 10}`}
                   </span>
                   <button className="btn ghost small" disabled={busy} onClick={() => go('/api/solo/restore', { file: a.file })}>

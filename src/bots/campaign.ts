@@ -6,7 +6,7 @@ import { apply, createGame } from '../engine/engine.js';
 import { projectFor } from '../engine/projection.js';
 import type { CommandBody, Game, GameEvent, NationId } from '../engine/types.js';
 import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
-import { botDecide, personalityFor, type BotStep } from './simple-bot.js';
+import { botDecide, personalityFor, type BotLevel, type BotStep } from './simple-bot.js';
 
 export const NATIONS = ['IRON', 'MERIDIAN', 'CONTINENTAL', 'AZHAR'] as const;
 
@@ -50,15 +50,16 @@ export interface CampaignResult {
   softLocks: NationId[];
 }
 
-export function runCampaign(version: string, seed: number): CampaignResult {
-  return playCampaign(version, seed).result;
+/** `levels` sets each nation's computer level (default Steady for all, the original policy). */
+export function runCampaign(version: string, seed: number, levels: Partial<Record<NationId, BotLevel>> = {}): CampaignResult {
+  return playCampaign(version, seed, levels).result;
 }
 
 /** The same campaign, also returning the finished game (for the story screen and its tests). */
-export function playCampaign(version: string, seed: number): { result: CampaignResult; game: Game } {
+export function playCampaign(version: string, seed: number, levels: Partial<Record<NationId, BotLevel>> = {}): { result: CampaignResult; game: Game } {
   let game: Game = createGame(version);
   let counter = 0;
-  const pers = Object.fromEntries(NATIONS.map((n) => [n, personalityFor(seed, n)])) as Record<NationId, ReturnType<typeof personalityFor>>;
+  const pers = Object.fromEntries(NATIONS.map((n) => [n, personalityFor(seed, n, levels[n] ?? 'steady')])) as Record<NationId, ReturnType<typeof personalityFor>>;
   const res: CampaignResult = {
     version, seed, tradesProposed: 0, tradesSettled: 0, tradesDeclined: {}, tradesExpired: 0, rejected: {}, builds: {},
     attacks: 0, captures: 0, repelled: 0, harborRights: 0, rounds: [], finalGoods: {} as Record<NationId, number>,
