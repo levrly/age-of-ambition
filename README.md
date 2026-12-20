@@ -2,7 +2,7 @@
 
 A deterministic, headless rules engine for the four-player, five-round **Meridian Strait** tabletop scenario.
 
-Status: **Milestone 1** (engine, tests, replay). There is no UI or server yet; those come in Milestone 2.
+Status: **Milestone 2** (facilitator-run local browser room on top of the Milestone 1 engine). Nothing is deployed; the room runs on your own machine.
 
 ## Rules sources
 
@@ -25,7 +25,17 @@ npm run typecheck                              # tsc --noEmit
 npm run replay -- fixtures/economic-5r.json    # replays twice, prints fingerprints, rounds and final scores
 npm run replay -- fixtures/occupation-5r.json
 npm run fixtures                               # regenerates fixtures/*.json from fixtures/src/*.ts
+npm run room                                   # builds the client and starts the local room on http://localhost:5174
+npm run room:lan                               # same, reachable by other devices on your network
 ```
+
+### Running a playtest
+
+1. `npm run room` (add `-- --new` to discard the saved game). The terminal prints the **room code** and the **facilitator link**.
+2. The facilitator opens the facilitator link. Each player opens `http://localhost:5174` (or the LAN address from `npm run room:lan`) in their own tab or device, enters the room code and takes a nation.
+3. The facilitator closes each phase. The timer is for display only. Pause holds all player actions.
+4. A refresh keeps the seat. To move a seat to another tab or device, use the rejoin code shown in the seat (the facilitator can see the codes too, or free a seat).
+5. The game is saved to `.room/room.json` after every action, and restarting the server resumes it. **Download command log** in the facilitator console gives a replay file: `npm run replay -- <file>` rebuilds the exact state.
 
 Requires Node 20 or later (developed on Node 26).
 
@@ -33,6 +43,8 @@ Requires Node 20 or later (developed on Node 26).
 
 ```
 src/scenario/   versioned scenario configuration
+src/server/     local room: seats, tokens, commands, persistence, export (room.ts), HTTP (http.ts)
+src/client/     React + Vite browser client (seat view, facilitator console, board)
 src/engine/     pure rules engine: engine.ts (createGame/apply), briefing, diplomacy, domestic, orders,
                 resolution, scoring, reservations (derived commitments), invariants, replay (fingerprints)
 tests/engine/   acceptance tests mapped to gates G1–G14, S1–S4 and rulings B1–B15

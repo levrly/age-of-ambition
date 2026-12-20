@@ -30,6 +30,19 @@ export function App() {
   }, []);
   const room = useRoom(session, lost);
 
+  // Opening the facilitator link in a tab already on this page changes only the #fragment (no reload).
+  useEffect(() => {
+    const onHash = () => {
+      const s = takeFacilitatorKeyFromHash();
+      if (s) {
+        setLostMsg(null);
+        setSession(s);
+      }
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
   if (!session)
     return (
       <Join

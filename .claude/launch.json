@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "room-verify",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["tsx", "scripts/room.ts", "--port", "5174", "--save", ".room/verify.json", "--new"],
+      "port": 5174
+    }
+  ]
+}

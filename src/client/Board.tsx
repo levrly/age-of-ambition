@@ -46,7 +46,7 @@ export function Board({ p, me }: { p: Projection; me?: NationId | null }) {
       <path d="M0,215 C150,190 260,235 450,222 C640,209 760,240 900,214 L900,306 C760,330 640,296 450,308 C260,320 150,286 0,306 Z" fill="#c9dbe0" />
       <path d="M0,240 C160,222 280,258 450,246 C630,234 760,262 900,240" fill="none" stroke="#a9c3ca" strokeWidth="1.5" strokeDasharray="5 7" />
       <path d="M0,282 C160,268 280,296 450,284 C630,272 760,298 900,280" fill="none" stroke="#a9c3ca" strokeWidth="1.5" strokeDasharray="5 7" />
-      <text x="450" y="200" textAnchor="middle" className="strait-label">
+      <text x="24" y="266" className="strait-label">
         THE MERIDIAN STRAIT
       </text>
 

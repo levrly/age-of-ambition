@@ -221,6 +221,7 @@ small {
   min-width: 0;
 }
 .panel {
+  overflow-x: auto;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -285,8 +286,8 @@ small {
   border-radius: 8px;
 }
 .board .strait-label {
-  font: 700 12px var(--sans);
-  letter-spacing: 0.35em;
+  font: 700 11px var(--sans);
+  letter-spacing: 0.22em;
   fill: #6b8f99;
 }
 .board .harbor-name {

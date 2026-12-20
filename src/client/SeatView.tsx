@@ -201,7 +201,7 @@ function NationTab({ p, me }: { p: Projection; me: OwnNationView }) {
           {(['farm', 'mine', 'well', 'factory', 'merchant'] as const).map((k) => (
             <div key={k} className="asset">
               <b>{me.assets[k]}</b>
-              <span>{k === 'well' ? 'oil wells' : `${k}s`}</span>
+              <span>{ASSET_PLURAL[k]}</span>
             </div>
           ))}
         </div>
@@ -264,6 +264,7 @@ function NationTab({ p, me }: { p: Projection; me: OwnNationView }) {
   );
 }
 const PHASE_ORDER_AFTER_DOMESTIC = ['ORDERS', 'RESOLUTION', 'FINAL'];
+const ASSET_PLURAL = { farm: 'farms', mine: 'mines', well: 'oil wells', factory: 'factories', merchant: 'merchant fleets' } as const;
 
 // ---------------- Trade ----------------
 

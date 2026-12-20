@@ -148,6 +148,29 @@ These are engineering choices made while coding. None changes a number. Justin a
 - **Ruling (Justin):** "Keep the strict sequential stop." The engine doesn't skip to a cheaper later item. A player who wants a different order can rearrange the payment list in their domestic orders; skipping automatically would hide the cost of foreign deployments.
 - **Test:** `upkeep.test.ts` ("stopping at the first item it cannot pay", and "a player may reorder payments")
 
+## Implementation notes (Milestone 2): room only, no rule effect
+
+None of these changes a number or an engine outcome. They are recorded so you can review them.
+
+### M1: The phase clock is display only
+- **Source:** H§6 asks for a "server-managed clock with clear deadline"; D11 says the facilitator advances phases by hand and automated timers come later.
+- **Choice:** The server keeps one countdown per phase, preset to the F§4 suggested times (Briefing 1 min, Diplomacy 3, Domestic 1, Orders 2, Resolution 3). The facilitator starts, stops, extends and resets it, and pausing play stops it. It never closes a phase. When it reaches 0:00 it says "time", and the facilitator closes the phase; anything not submitted then follows B12.
+
+### M2: Pause is a room hold, not a game state
+- **Choice:** While paused, the room refuses player actions (`ROOM_PAUSED`) before they reach the engine, so they are not in the game journal or the replay log. The facilitator can still close phases.
+
+### M3: Seats, tokens and rejoin codes
+- **Choice:** One secret token per seat, kept in the tab's session storage, so a refresh keeps the seat. A short rejoin code moves the seat to another tab or device, and the old tab loses control at once, so a seat never has two controllers. The facilitator can free a seat. The acting nation always comes from the token, never from the request body.
+
+### M4: Retries are applied once
+- **Choice:** Every action carries a request id. A retried request (a double click or a dropped connection) gets the first answer back and is never applied twice.
+
+### M5: Objectives are kept out of the browser bundle
+- **Choice:** The national objectives moved from the scenario config into `meridian-strait.v0_1.objectives.ts`, which only the server imports. The text is unchanged and pinned by a test. Before this, every player's downloaded JavaScript contained all four objectives, though no server response did.
+
+### M6: Room refusals are normal answers
+- **Choice:** Refusals such as not seated, paused, seat taken or wrong code return HTTP 200 with `ok:false` and the reason. Browsers log every 4xx response as a console error, and a pause or a seat move is normal play.
+
 ## Change control
 
 New rulings are added here with a date and source before code depends on them. Changes to numbers in the rulebook need a new scenario version; the engine doesn't change them on its own.

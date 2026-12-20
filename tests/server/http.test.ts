@@ -117,8 +117,10 @@ describe('Four seats over HTTP', () => {
   it('rejects requests without a seat, oversize bodies, bad JSON and path traversal', async () => {
     const room = new Room();
     await withServer(room, async (base) => {
-      expect((await call(base, '/api/state')).status).toBe(401);
-      expect((await call(base, '/api/command', 'x', { requestId: 'abcdefgh', type: 'ADVANCE_PHASE', expectedRound: 1, expectedPhase: 'BRIEFING' })).status).toBe(401);
+      // Refusals are game answers (HTTP 200, ok:false, logical status in the body) so browsers log no console errors.
+      expect((await call(base, '/api/state')).json).toMatchObject({ ok: false, status: 401, code: 'NOT_SEATED' });
+      expect((await call(base, '/api/command', 'x', { requestId: 'abcdefgh', type: 'ADVANCE_PHASE', expectedRound: 1, expectedPhase: 'BRIEFING' })).json).toMatchObject({ ok: false, status: 401 });
+      expect((await call(base, '/api/join', null, { roomCode: 'ZZZZ', nation: 'IRON' })).json).toMatchObject({ ok: false, status: 403, code: 'BAD_ROOM_CODE' });
       const big = await fetch(`${base}/api/join`, { method: 'POST', body: 'x'.repeat(70_000) });
       expect(big.status).toBe(413);
       const bad = await fetch(`${base}/api/join`, { method: 'POST', body: '{nope' });

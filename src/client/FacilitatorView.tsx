@@ -203,7 +203,7 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
               <li>
                 Shipping {n.shipping.used}/{n.shipping.capacity} used · assets: {n.assets.farm} farms, {n.assets.mine} mines, {n.assets.well} wells, {n.assets.factory} factories, {n.assets.merchant} merchants
               </li>
-              <li>Groups: {n.groups.map((x) => `${x.id}@${x.location === 'HOME' ? 'home' : harborName(x.location)}${x.upkeepPaidRound === g.round ? '' : ' (unpaid)'}`).join(', ') || 'none'}</li>
+              <li>Groups: {n.groups.map((x) => `${x.id}@${x.location === 'HOME' ? 'home' : harborName(x.location)}${x.upkeepPaidRound === g.round ? '' : ['ORDERS', 'RESOLUTION', 'FINAL'].includes(g.phase) ? ' (unpaid)' : ' (upkeep due)'}`).join(', ') || 'none'}</li>
               <li>
                 Round start <StockLine s={n.ledger.start} /> · trade net {n.ledger.tradeNetCapital} · food {n.ledger.foodRevenue} · factories {n.ledger.factoriesRun} → {n.ledger.factoryRevenue} · upkeep {n.ledger.upkeepPaid} · occupation {n.ledger.occupationPaid}
               </li>

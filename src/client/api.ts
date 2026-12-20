@@ -51,7 +51,7 @@ export async function api<T = Record<string, unknown>>(path: string, token?: str
     }
   }
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok || json['ok'] === false) throw new ApiError(res.status, String(json['code'] ?? 'ERROR'), String(json['message'] ?? res.statusText));
+  if (!res.ok || json['ok'] === false) throw new ApiError(Number(json['status'] ?? res.status), String(json['code'] ?? 'ERROR'), String(json['message'] ?? res.statusText));
   return json as T;
 }
 

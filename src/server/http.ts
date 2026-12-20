@@ -27,9 +27,14 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.end(text);
 }
 
+/**
+ * Room refusals (not seated, paused, seat taken, wrong code…) are ordinary game answers, not transport
+ * failures: they are sent as HTTP 200 with ok:false and the logical status in the body. Browsers log every
+ * 4xx response as a console error, and a pause or a seat move is normal play.
+ */
 function reply(res: ServerResponse, r: RoomResult<object>) {
   if (r.ok) send(res, 200, r);
-  else send(res, r.status, { ok: false, code: r.code, message: r.message });
+  else send(res, 200, { ok: false, status: r.status, code: r.code, message: r.message });
 }
 
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
