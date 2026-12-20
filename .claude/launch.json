@@ -4,7 +4,30 @@
     {
       "name": "room-verify",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["tsx", "scripts/room.ts", "--port", "5174", "--save", ".room/verify.json", "--new"],
+      "runtimeArgs": [
+        "tsx",
+        "scripts/room.ts",
+        "--port",
+        "5174",
+        "--save",
+        ".room/verify.json",
+        "--new"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "room-lan-dry-run",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "scripts/room.ts",
+        "--port",
+        "5174",
+        "--lan",
+        "--save",
+        ".room/lan-dry-run.json",
+        "--new"
+      ],
       "port": 5174
     }
   ]
