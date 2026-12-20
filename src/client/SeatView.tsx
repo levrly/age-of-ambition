@@ -1,5 +1,5 @@
 /** A player's private seat: own nation panel and phase actions. Shows only what the server sent this seat. */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DomesticPreview, OwnNationView, Projection } from '../engine/projection.js';
 import type { BuildKind, DomesticOrders, GameEvent, GroupAssignment, HarborId, NationId, PaymentToken, Stock, Tier, Trade } from '../engine/types.js';
 import type { RoomView, SeatFlow } from '../server/protocol.js';
@@ -35,6 +35,18 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
   const tabFor = (ph: string) => (flow ? FLOW_TAB_FOR_PHASE : TAB_FOR_PHASE)[ph] ?? 'nation';
   const [tab, setTab] = useState<Tab>(tabFor(p.phase));
   useEffect(() => setTab(tabFor(p.phase)), [p.phase, p.round]);
+  // Links in the instructions open a tab and bring it into view (on a phone the tabs sit below the instructions).
+  const tabsRef = useRef<HTMLElement>(null);
+  const goTo = (t: Tab) => {
+    setTab(t);
+    requestAnimationFrame(() => {
+      const nav = tabsRef.current;
+      if (!nav) return;
+      const top = nav.getBoundingClientRect().top;
+      // Only scroll when the tabs are out of sight (always on a phone; rarely on a wide screen).
+      if (top < 0 || top > window.innerHeight * 0.6) nav.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
   const [showCode, setShowCode] = useState(false);
   // Nations someone (a person, or in v0.2 the computer) is playing.
   const seated = view.seats.filter((x) => x.claimed || x.bot).map((x) => x.nation);
@@ -83,10 +95,10 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
       {flow ? (
         <>
           <FlowBar view={view} token={session.token} serverNow={serverNow} me={me.id} />
-          <FlowWhatNow view={view} me={me} goTo={setTab} />
+          <FlowWhatNow view={view} me={me} goTo={goTo} />
         </>
       ) : (
-        <WhatNow p={p} me={me} seated={seated} goTo={setTab} />
+        <WhatNow p={p} me={me} seated={seated} goTo={goTo} />
       )}
 
       <main className="layout">
@@ -98,7 +110,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
           <News p={p} />
         </div>
         <div className="col-right">
-          <nav className="tabs">
+          <nav className="tabs" ref={tabsRef}>
             {tabs
               .filter(([, , show]) => show)
               .map(([t, label]) => (

@@ -1093,6 +1093,9 @@ select,
 input {
   max-width: 100%;
 }
+.tabs {
+  scroll-margin-top: 90px;
+}
 .form-row {
   flex-wrap: wrap;
 }
@@ -1163,6 +1166,10 @@ input {
   }
   table.grid td select {
     max-width: 46vw;
+  }
+  /* Keep a tab opened from a link clear of the pinned clock bar. */
+  .tabs {
+    scroll-margin-top: 80px;
   }
   /* Act first on a phone: the tabs come before the board and the news. */
   .layout > .col-right {
