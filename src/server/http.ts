@@ -6,7 +6,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
-import type { DomesticOrders } from '../engine/types.js';
+import type { DomesticOrders, Phase } from '../engine/types.js';
 import type { CommandRequest, Room, RoomResult } from './room.js';
 
 const MAX_BODY = 64 * 1024;
@@ -121,6 +121,14 @@ export function createRoomServer(room: Room, opts: { clientDir: string; log?: (l
           return reply(res, room.setPaused(token, body['paused'] === true));
         case '/api/facilitator/clock':
           return reply(res, room.clockAction(token, body['action'] as 'start' | 'stop' | 'reset' | 'add', Number(body['seconds'] ?? 0)));
+        case '/api/ready':
+          return reply(res, room.setReady(token, body['ready'] !== false, Number(body['round']), String(body['phase']) as Phase));
+        case '/api/extend':
+          return reply(res, room.extend(token, Number(body['round']), String(body['phase']) as Phase));
+        case '/api/close-phase':
+          return reply(res, room.closeByPlayer(token, Number(body['round']), String(body['phase']) as Phase));
+        case '/api/facilitator/bots':
+          return reply(res, room.setBots(token, body['enabled'] === true));
         case '/api/facilitator/release-seat':
           return reply(res, room.releaseSeat(token, String(body['nation'] ?? '')));
         default:

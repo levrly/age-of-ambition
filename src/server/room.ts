@@ -15,11 +15,36 @@ import { dirname } from 'node:path';
 import { apply, createGame } from '../engine/engine.js';
 import { previewDomestic, projectFor, type DomesticPreview, type Viewer } from '../engine/projection.js';
 import { replay, stateHash, type Fixture, type FixtureCommand } from '../engine/replay.js';
-import type { Command, CommandBody, DomesticOrders, Game, NationId, Phase } from '../engine/types.js';
+import type { Command, CommandBody, DomesticOrders, Game, InvestmentOrders, MilitaryOrders, NationId, Phase } from '../engine/types.js';
+import { botDecide, personalityFor, type BotStep } from '../bots/simple-bot.js';
 import { NATION_IDS } from '../scenario/meridian-strait.v0_1.js';
-import type { Clock, RoomMeta, RoomView } from './protocol.js';
+import { RULES_V0_1_VERSION, rulesFor } from '../scenario/rulesets.js';
+import type { Clock, FlowMeta, RoomMeta, RoomView, SeatFlow, Stage } from './protocol.js';
 
-export type { Clock, RoomMeta, RoomView } from './protocol.js';
+export type { Clock, FlowMeta, RoomMeta, RoomView, SeatFlow, Stage } from './protocol.js';
+
+/**
+ * v0.2 phase lengths, from the F§4 suggestions: Negotiate = briefing + diplomacy, Orders = domestic + orders,
+ * Results = resolution. The clock starts by itself and only makes closing possible; it never closes a phase.
+ */
+export const STAGE_SECONDS: Record<Stage, number> = { LOBBY: 0, NEGOTIATE: 240, ORDERS: 180, RESULTS: 180, FINAL: 0 };
+export const EXTEND_SECONDS = 30;
+
+export function stageOf(phase: Phase, round: number): Stage {
+  switch (phase) {
+    case 'BRIEFING':
+      return round === 1 ? 'LOBBY' : 'NEGOTIATE';
+    case 'DIPLOMACY':
+      return 'NEGOTIATE';
+    case 'DOMESTIC':
+    case 'ORDERS':
+      return 'ORDERS';
+    case 'RESOLUTION':
+      return 'RESULTS';
+    case 'FINAL':
+      return 'FINAL';
+  }
+}
 
 /** Suggested phase lengths from F§4 (minutes → seconds). Display only: the facilitator closes phases (D11). */
 export const SUGGESTED_SECONDS: Record<Phase, number> = {
@@ -63,6 +88,20 @@ interface SavedRoom {
   commands: FixtureCommand[];
   requestIds: [string, RoomResult<{ commandId: string; code?: string; message?: string; accepted: boolean }>][];
   counter: number;
+  /** Absent in saves made before v0.2: those rooms are v0.1. */
+  rules?: string;
+  flow?: FlowState;
+}
+
+interface FlowState {
+  botsEnabled: boolean;
+  ready: NationId[];
+  extended: NationId[];
+  queued: Partial<Record<NationId, { military: MilitaryOrders | null; investment: InvestmentOrders | null }>>;
+  notices: Partial<Record<NationId, { round: number; text: string }[]>>;
+  /** `${round}:${nation}` for bots that have made their opening proposals this round. */
+  botsProposed: string[];
+  seed: number;
 }
 
 export interface RoomOptions {
@@ -71,6 +110,10 @@ export interface RoomOptions {
   facilitatorKey?: string;
   now?: () => number;
   secret?: (bytes: number) => string;
+  /** Ruleset version for a new room (default v0.1). A saved room keeps its own. */
+  rules?: string;
+  /** v0.2 rooms: computer players take seats nobody has claimed (default true). */
+  bots?: boolean;
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -94,12 +137,17 @@ export class Room {
   private readonly now: () => number;
   private readonly secret: (bytes: number) => string;
   private readonly saveFile: string | undefined;
+  /** Present in v0.2 rooms (three player-facing phases). */
+  flow: FlowState | null = null;
 
   constructor(opts: RoomOptions = {}) {
     this.now = opts.now ?? Date.now;
     this.secret = opts.secret ?? ((n) => randomBytes(n).toString('hex'));
     this.saveFile = opts.saveFile;
-    this.game = createGame();
+    this.game = createGame(opts.rules ?? RULES_V0_1_VERSION);
+    if (rulesFor(this.game.scenarioVersion).playerPhases === 'three') {
+      this.flow = { botsEnabled: opts.bots ?? true, ready: [], extended: [], queued: {}, notices: {}, botsProposed: [], seed: 1 + (randomBytes(2).readUInt16BE(0) % 9973) };
+    }
     this.roomCode = opts.roomCode ?? code(randomBytes(8), 4);
     this.facilitatorKey = opts.facilitatorKey ?? this.secret(16);
     this.seats = NATION_IDS.map((nation) => ({ nation, token: null, rejoinCode: null, lastSeen: null }));
@@ -158,7 +206,29 @@ export class Room {
       serverNow: t,
       paused: this.paused,
       clock: { ...this.clock },
-      seats: this.seats.map((s) => ({ nation: s.nation, claimed: !!s.token, connected: !!s.lastSeen && t - s.lastSeen < CONNECTED_WINDOW_MS && !!s.token })),
+      seats: this.seats.map((s) => ({
+        nation: s.nation,
+        claimed: !!s.token,
+        connected: !!s.lastSeen && t - s.lastSeen < CONNECTED_WINDOW_MS && !!s.token,
+        bot: this.isBot(s.nation),
+      })),
+      flow: this.flowMeta(),
+    };
+  }
+
+  private flowMeta(): FlowMeta | null {
+    const f = this.flow;
+    if (!f) return null;
+    const stage = stageOf(this.game.phase, this.game.round);
+    return {
+      rules: this.game.scenarioVersion,
+      stage,
+      ready: [...f.ready],
+      extended: [...f.extended],
+      botsEnabled: f.botsEnabled,
+      closable: this.timeUp(),
+      stageSeconds: STAGE_SECONDS[stage],
+      extendSeconds: EXTEND_SECONDS,
     };
   }
 
@@ -175,7 +245,14 @@ export class Room {
             roomCode: this.roomCode,
           }
         : null;
-    return { ok: true, view: { ...this.meta(), projection: projectFor(this.game, viewer), admin } };
+    const seatFlow: SeatFlow | null =
+      this.flow && viewer !== 'FACILITATOR'
+        ? {
+            queued: structuredClone(this.flow.queued[viewer] ?? { military: null, investment: null }),
+            notices: structuredClone(this.flow.notices[viewer] ?? []),
+          }
+        : null;
+    return { ok: true, view: { ...this.meta(), projection: projectFor(this.game, viewer), seatFlow, admin } };
   }
 
   // ---------------- commands ----------------
@@ -190,26 +267,246 @@ export class Room {
     if (req.type === 'ADVANCE_PHASE' && viewer !== 'FACILITATOR') return err(403, 'NOT_FACILITATOR', 'Only the facilitator advances phases');
     if (this.paused && viewer !== 'FACILITATOR') return err(423, 'ROOM_PAUSED', 'The facilitator has paused the game');
 
+    if (this.flow) {
+      const flowed = this.flowCommand(viewer, req);
+      if (flowed) {
+        this.requestResults.set(key, flowed);
+        this.touch();
+        return flowed;
+      }
+    }
+    const out = this.applyAs(viewer, req.type, req.payload, req.expectedRound, req.expectedPhase);
+    if (this.flow && viewer !== 'FACILITATOR' && out.accepted) {
+      this.flow.ready = this.flow.ready.filter((n) => n !== viewer); // acting again means still working
+      this.runBots();
+    }
+    this.requestResults.set(key, out);
+    this.touch();
+    return out;
+  }
+
+  /** Apply one command through the engine and log it. Never touches game state itself. */
+  private applyAs(
+    viewer: Viewer,
+    type: CommandBody['type'],
+    payload: unknown,
+    expectedRound = this.game.round,
+    expectedPhase = this.game.phase,
+  ): { ok: true; commandId: string; accepted: boolean; code?: string; message?: string } {
     const id = `${viewer === 'FACILITATOR' ? 'F' : viewer}-${String(++this.counter).padStart(4, '0')}`;
     const cmd = {
       id,
       actor: viewer,
-      type: req.type,
-      expectedRound: req.expectedRound,
-      expectedPhase: req.expectedPhase,
-      ...(req.payload !== undefined ? { payload: req.payload } : {}),
+      type,
+      expectedRound,
+      expectedPhase,
+      ...(payload !== undefined ? { payload } : {}),
     } as Command;
     const before = this.game.phase;
     const res = apply(this.game, cmd);
     this.game = res.game;
     this.commands.push(res.ok ? { command: cmd } : { command: cmd, expectReject: res.code });
-    if (res.ok && this.game.phase !== before) this.resetClock();
-    const out = res.ok
+    if (res.ok && this.game.phase !== before && !this.flow) this.resetClock();
+    return res.ok
       ? { ok: true as const, commandId: id, accepted: true }
       : { ok: true as const, commandId: id, accepted: false, code: res.code, message: res.message };
-    this.requestResults.set(key, out);
+  }
+
+  // ---------------- v0.2 flow: three phases, Ready, timer, computer players ----------------
+
+  /** A seat nobody has claimed is played by the computer when bots are on (v0.2 rooms only). */
+  isBot(n: NationId): boolean {
+    return !!this.flow?.botsEnabled && !this.seat(n).token;
+  }
+
+  private humans(): NationId[] {
+    return this.seats.filter((s) => s.token).map((s) => s.nation);
+  }
+
+  private players(): NationId[] {
+    return NATION_IDS.filter((n) => this.seat(n).token || this.isBot(n));
+  }
+
+  private timeUp(): boolean {
+    if (this.clock.running) return (this.clock.endsAt ?? 0) <= this.now();
+    return this.clock.remaining <= 0;
+  }
+
+  private notify(n: NationId, text: string) {
+    const f = this.flow!;
+    (f.notices[n] ??= []).push({ round: this.game.round, text });
+    if (f.notices[n]!.length > 20) f.notices[n]!.shift();
+  }
+
+  /**
+   * Room-level handling of v0.2 player actions. Returns null for ordinary engine commands.
+   * - Facilitator "next phase" closes the whole player-facing phase.
+   * - Army and build orders given during the Orders phase are checked now and carried out when it closes.
+   */
+  private flowCommand(viewer: Viewer, req: CommandRequest): RoomResult<{ commandId: string; accepted: boolean; code?: string; message?: string }> | null {
+    if (req.type === 'ADVANCE_PHASE' && viewer === 'FACILITATOR') {
+      if (req.expectedRound !== this.game.round || req.expectedPhase !== this.game.phase) {
+        return { ok: true, commandId: '-', accepted: false, code: 'STALE_COMMAND', message: 'The phase has already moved on' };
+      }
+      this.closeStage();
+      return { ok: true, commandId: 'stage', accepted: true };
+    }
+    if ((req.type === 'SUBMIT_MILITARY_ORDERS' || req.type === 'SUBMIT_INVESTMENT_ORDERS') && viewer !== 'FACILITATOR' && this.game.phase === 'DOMESTIC') {
+      if (req.expectedRound !== this.game.round) return { ok: true, commandId: '-', accepted: false, code: 'STALE_COMMAND', message: 'The round has moved on' };
+      const check = this.checkQueued(viewer, req.type, req.payload);
+      if (!check.ok) return { ok: true, commandId: '-', accepted: false, code: check.code, message: check.message };
+      const q = (this.flow!.queued[viewer] ??= { military: null, investment: null });
+      if (req.type === 'SUBMIT_MILITARY_ORDERS') q.military = structuredClone(req.payload as MilitaryOrders);
+      else q.investment = structuredClone(req.payload as InvestmentOrders);
+      this.flow!.ready = this.flow!.ready.filter((n) => n !== viewer);
+      return { ok: true, commandId: 'queued', accepted: true };
+    }
+    return null;
+  }
+
+  /** Would these orders be accepted once domestic operations have run? Checked on a copy, own outcome only. */
+  private checkQueued(n: NationId, type: CommandBody['type'], payload: unknown): { ok: true } | { ok: false; code: string; message: string } {
+    const adv = apply(this.game, { id: 'check-advance', actor: 'FACILITATOR', type: 'ADVANCE_PHASE', expectedRound: this.game.round, expectedPhase: 'DOMESTIC' } as Command);
+    if (!adv.ok) return { ok: false, code: adv.code, message: adv.message };
+    const res = apply(adv.game, { id: 'check-order', actor: n, type, payload, expectedRound: this.game.round, expectedPhase: 'ORDERS' } as Command);
+    return res.ok ? { ok: true } : { ok: false, code: res.code, message: res.message };
+  }
+
+  /** Close the current player-facing phase: run the engine phases it covers and start the next one. */
+  private closeStage() {
+    const f = this.flow!;
+    const adv = () => this.applyAs('FACILITATOR', 'ADVANCE_PHASE', undefined);
+    switch (this.game.phase) {
+      case 'BRIEFING':
+        adv();
+        break;
+      case 'DIPLOMACY':
+        adv();
+        break;
+      case 'DOMESTIC': {
+        for (const n of this.players()) if (this.isBot(n)) this.botStep(n, 'domestic');
+        adv(); // → ORDERS
+        for (const n of this.humans()) {
+          const q = f.queued[n];
+          if (q?.military) {
+            const r = this.applyAs(n, 'SUBMIT_MILITARY_ORDERS', q.military);
+            if (!r.accepted) this.notify(n, `Your army orders could not be carried out: ${r.message}`);
+          }
+          if (q?.investment) {
+            const r = this.applyAs(n, 'SUBMIT_INVESTMENT_ORDERS', q.investment);
+            if (!r.accepted) this.notify(n, `Your build orders could not be paid for: ${r.message}`);
+          }
+        }
+        for (const n of this.players()) if (this.isBot(n)) this.botStep(n, 'orders');
+        f.queued = {};
+        adv(); // → RESOLUTION
+        break;
+      }
+      case 'ORDERS':
+        adv();
+        break;
+      case 'RESOLUTION':
+        adv(); // → BRIEFING (next round) or FINAL
+        if ((this.game.phase as Phase) === 'BRIEFING') adv(); // briefing is automatic: straight to Negotiate
+        break;
+      case 'FINAL':
+        return;
+    }
+    f.ready = [];
+    f.extended = [];
+    this.startStageClock();
+    this.runBots();
+  }
+
+  private startStageClock() {
+    const secs = STAGE_SECONDS[stageOf(this.game.phase, this.game.round)];
+    this.clock = secs > 0 && !this.paused ? { running: true, endsAt: this.now() + secs * 1000, remaining: secs } : { running: false, endsAt: null, remaining: secs };
+  }
+
+  private botStep(n: NationId, step: BotStep) {
+    const f = this.flow!;
+    const d = botDecide(projectFor(this.game, n), step, personalityFor(f.seed, n), f.seed, this.players());
+    for (const c of d.commands) this.applyAs(n, c.type, 'payload' in c ? c.payload : undefined);
+    return d.commands.length;
+  }
+
+  /** Let computer players act on what is in front of them now: opening proposals, then answers. */
+  runBots() {
+    const f = this.flow;
+    if (!f || !f.botsEnabled || this.paused) return;
+    if (this.game.phase === 'DIPLOMACY') {
+      for (const n of this.players()) {
+        if (!this.isBot(n)) continue;
+        const key = `${this.game.round}:${n}`;
+        if (!f.botsProposed.includes(key)) {
+          f.botsProposed.push(key);
+          this.botStep(n, 'propose');
+        }
+      }
+      for (let pass = 0; pass < 4; pass++) {
+        let acted = 0;
+        for (const n of this.players()) if (this.isBot(n)) acted += this.botStep(n, 'respond');
+        if (!acted) break;
+      }
+    }
+    if (this.game.phase === 'DOMESTIC') for (const n of this.players()) if (this.isBot(n)) this.botStep(n, 'domestic');
+  }
+
+  /** A seated player says they are done with this phase. When every seated player is ready, it closes. */
+  setReady(token: string | undefined | null, ready: boolean, round: number, phase: Phase): RoomResult {
+    const viewer = this.viewerFor(token);
+    if (!viewer || viewer === 'FACILITATOR') return err(401, 'NOT_SEATED', 'Only seated players press Ready');
+    if (!this.flow) return err(400, 'NO_FLOW', 'This room uses the facilitator-run phases');
+    if (this.paused) return err(423, 'ROOM_PAUSED', 'The facilitator has paused the game');
+    if (round !== this.game.round || phase !== this.game.phase) return err(409, 'STALE_COMMAND', 'The phase has already moved on');
+    if (this.game.phase === 'FINAL') return err(409, 'GAME_OVER', 'The campaign has ended');
+    const f = this.flow;
+    f.ready = f.ready.filter((n) => n !== viewer);
+    if (ready) f.ready.push(viewer);
+    const humans = this.humans();
+    if (humans.length && humans.every((n) => f.ready.includes(n))) this.closeStage();
     this.touch();
-    return out;
+    return { ok: true };
+  }
+
+  /** Each seated player may add 30 seconds once per phase. */
+  extend(token: string | undefined | null, round: number, phase: Phase): RoomResult {
+    const viewer = this.viewerFor(token);
+    if (!viewer || viewer === 'FACILITATOR') return err(401, 'NOT_SEATED', 'Only seated players can add time');
+    if (!this.flow) return err(400, 'NO_FLOW', 'This room uses the facilitator-run phases');
+    if (this.paused) return err(423, 'ROOM_PAUSED', 'The facilitator has paused the game');
+    if (round !== this.game.round || phase !== this.game.phase) return err(409, 'STALE_COMMAND', 'The phase has already moved on');
+    if (this.flow.extended.includes(viewer)) return err(409, 'ALREADY_EXTENDED', 'You have already added time this phase');
+    this.flow.extended.push(viewer);
+    const s = EXTEND_SECONDS;
+    if (this.clock.running) this.clock.endsAt = Math.max(this.now(), this.clock.endsAt ?? this.now()) + s * 1000;
+    else this.clock.remaining = Math.max(0, this.clock.remaining) + s;
+    this.touch();
+    return { ok: true };
+  }
+
+  /** After 0:00, any seated player may close the phase. */
+  closeByPlayer(token: string | undefined | null, round: number, phase: Phase): RoomResult {
+    const viewer = this.viewerFor(token);
+    if (!viewer || viewer === 'FACILITATOR') return err(401, 'NOT_SEATED', 'Only seated players can close the phase');
+    if (!this.flow) return err(400, 'NO_FLOW', 'This room uses the facilitator-run phases');
+    if (this.paused) return err(423, 'ROOM_PAUSED', 'The facilitator has paused the game');
+    if (round !== this.game.round || phase !== this.game.phase) return err(409, 'STALE_COMMAND', 'The phase has already moved on');
+    if (stageOf(this.game.phase, this.game.round) === 'LOBBY') return err(409, 'NOT_STARTED', 'The facilitator starts the game');
+    if (!this.timeUp()) return err(409, 'TIME_LEFT', 'There is still time on the clock: press Ready instead');
+    this.closeStage();
+    this.touch();
+    return { ok: true };
+  }
+
+  /** Facilitator: computer players on or off for empty seats. */
+  setBots(token: string | undefined | null, enabled: boolean): RoomResult {
+    if (!this.requireFacilitator(token)) return err(403, 'NOT_FACILITATOR', 'Facilitator only');
+    if (!this.flow) return err(400, 'NO_FLOW', 'Computer players are part of the v0.2 rules');
+    this.flow.botsEnabled = !!enabled;
+    this.runBots();
+    this.touch();
+    return { ok: true };
   }
 
   previewDomestic(token: string | undefined | null, orders: DomesticOrders): RoomResult<{ preview: DomesticPreview }> {
@@ -253,6 +550,11 @@ export class Room {
     seat.token = null;
     seat.rejoinCode = null;
     seat.lastSeen = null;
+    if (this.flow) {
+      this.flow.ready = this.flow.ready.filter((n) => n !== seat.nation);
+      delete this.flow.queued[seat.nation];
+      this.runBots(); // the computer takes over the seat if bots are on
+    }
     this.touch();
     return { ok: true };
   }
@@ -304,6 +606,8 @@ export class Room {
       commands: this.commands,
       requestIds: [...this.requestResults.entries()],
       counter: this.counter,
+      rules: this.game.scenarioVersion,
+      ...(this.flow ? { flow: this.flow } : {}),
     };
     mkdirSync(dirname(this.saveFile), { recursive: true });
     const tmp = `${this.saveFile}.tmp`;
@@ -315,7 +619,8 @@ export class Room {
   private load(file: string) {
     const data = JSON.parse(readFileSync(file, 'utf8')) as SavedRoom;
     if (data.format !== 'meridian-room/1') throw new Error(`Unknown room save format in ${file}`);
-    const rebuilt = replay({ name: 'saved', scenarioVersion: this.game.scenarioVersion, description: '', commands: data.commands });
+    const rebuilt = replay({ name: 'saved', scenarioVersion: data.rules ?? RULES_V0_1_VERSION, description: '', commands: data.commands });
+    this.flow = data.flow ?? null;
     this.game = rebuilt.game;
     (this as { roomCode: string }).roomCode = data.roomCode;
     (this as { facilitatorKey: string }).facilitatorKey = data.facilitatorKey;

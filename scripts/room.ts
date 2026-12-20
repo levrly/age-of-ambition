@@ -4,11 +4,14 @@
  *   --lan              listen on the local network so players can use their own devices
  *   --new              discard the saved room and start a new game
  *   --save <file>      save file (default .room/room.json)
+ *   --rules 0.1|0.2    ruleset for a NEW room (default 0.2, the playtest-2 rules); a saved room keeps its own
+ *   --no-bots          v0.2: leave empty seats empty instead of letting the computer play them
  */
 import { existsSync, renameSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Room } from '../src/server/room.js';
+import { RULES_V0_1, RULES_V0_2 } from '../src/scenario/rulesets.js';
 import { createRoomServer } from '../src/server/http.js';
 
 const args = process.argv.slice(2);
@@ -27,7 +30,10 @@ if (flag('--new') && existsSync(saveFile)) {
   console.log(`Previous room archived to ${archived}`);
 }
 
-const room = new Room({ saveFile });
+const rulesArg = opt('--rules', '0.2');
+const rules = rulesArg === '0.1' ? RULES_V0_1 : rulesArg === '0.2' ? RULES_V0_2 : null;
+if (!rules) throw new Error(`--rules must be 0.1 or 0.2 (got ${rulesArg})`);
+const room = new Room({ saveFile, rules: rules.version, bots: !flag('--no-bots') });
 const clientDir = fileURLToPath(new URL('../dist/client', import.meta.url));
 const server = createRoomServer(room, { clientDir, log: (l) => console.log(`[room] ${l}`) });
 
@@ -41,6 +47,7 @@ server.listen(port, host, () => {
     : [];
   console.log('');
   console.log('  Meridian Strait local room');
+  console.log(`  Rules: ${room.game.scenarioVersion}${room.flow ? ` · computer players ${room.flow.botsEnabled ? 'on' : 'off'}` : ''}`);
   console.log(`  Round ${room.game.round} · ${room.game.phase} · ${room.commands.length} commands so far`);
   console.log('');
   console.log(`  Room code:         ${room.roomCode}`);

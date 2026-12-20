@@ -111,8 +111,12 @@ function tradeValue(p: Projection, t: Trade): { value: number; reason: string } 
   }
   let v = get.capital - give.capital - (t.feePayer === m.id ? t.fee : 0);
   for (const g of GOODS) {
-    v += get[g] * unitValue(p, { ...s, [g]: s[g] + get[g] }, g);
-    v -= give[g] * (s[g] - give[g] < keep(p, g) && g !== 'grain' ? 2 : unitValue(p, s, g));
+    // Value each unit at the margin: the first fuel a dry factory gets is worth more than the fifth.
+    for (let i = 0; i < get[g]; i++) v += unitValue(p, { ...s, [g]: s[g] + i }, g);
+    for (let i = 1; i <= give[g]; i++) {
+      const left = { ...s, [g]: s[g] - i };
+      v -= g !== 'grain' && left[g] < keep(p, g) ? Math.max(2, unitValue(p, left, g)) : unitValue(p, left, g);
+    }
   }
   return { value: v, reason: v < 0 ? 'terms not worth it' : 'worth it' };
 }
