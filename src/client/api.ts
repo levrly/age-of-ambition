@@ -55,8 +55,13 @@ export async function api<T = Record<string, unknown>>(path: string, token?: str
   return json as T;
 }
 
+/**
+ * crypto.randomUUID exists only on secure pages (https or localhost). On the LAN address the room is
+ * plain http, so build the id from crypto.getRandomValues, which every page has.
+ */
 export function newRequestId(): string {
-  return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
 export interface CommandOutcome {
