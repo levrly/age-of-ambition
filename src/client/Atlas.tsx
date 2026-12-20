@@ -7,13 +7,17 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react';
 import { momentText } from '../engine/story.js';
 import type { OwnNationView, Projection } from '../engine/projection.js';
-import type { NationId } from '../engine/types.js';
-import { pathOf, worldGeometry } from '../map/geometry.js';
+import type { NationId, Stock } from '../engine/types.js';
+import { pathOf, terrainMarks, worldGeometry } from '../map/geometry.js';
 import { detailFor, goToCrumb, goUp, initialNav, moveCamera, openSite, select, zoomToRegion, type NavState, type Selection } from '../map/nav.js';
 import { CONTINENTS, COUNTRIES, REGION, SEAS, SITES, WORLD_H, WORLD_W, type Country, type Rect } from '../map/world.js';
 import type { HarborId } from '../scenario/meridian-strait.v0_1.js';
 import { Harbor, HarborCard, NationCard, Token } from './BoardMap.js';
 import { COLOR, HARBORS, NATIONS, SHORT, STOCK_KEYS } from './ui.js';
+import factoryUrl from './assets/factory.svg';
+import fuelUrl from './assets/fuel.svg';
+import grainUrl from './assets/grain.svg';
+import ironUrl from './assets/iron.svg';
 
 type Send = (type: never, payload?: unknown) => Promise<{ accepted: boolean; message?: string; code?: string }>;
 
@@ -72,6 +76,7 @@ export function Atlas({
   initial?: NavState;
 }) {
   const geo = useMemo(() => worldGeometry(), []);
+  const marks = useMemo(() => terrainMarks(), []);
   const [nav, setNav] = useState<NavState>(initial ?? (() => initialNav('region')));
   const cam = useCamera(nav.camera);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -182,6 +187,42 @@ export function Atlas({
             onClick={click(() => choose(null))}
           >
             <defs>
+              <radialGradient id="atlas-sea" cx="50%" cy="48%" r="70%">
+                <stop offset="0" stopColor="#a9ccd3" />
+                <stop offset="1" stopColor="#6f98a6" />
+              </radialGradient>
+              <pattern id="atlas-waves" width="90" height="46" patternUnits="userSpaceOnUse">
+                <path d="M6 14 q8 -7 16 0 t16 0 M50 36 q8 -7 16 0 t16 0" fill="none" stroke="#e9f3f4" strokeWidth="1.6" opacity=".45" />
+              </pattern>
+              <filter id="atlas-grain" x="0" y="0" width="100%" height="100%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3" seed="7" />
+                <feColorMatrix values="0 0 0 0 0.42  0 0 0 0 0.31  0 0 0 0 0.16  0 0 0 0.55 -0.12" />
+              </filter>
+              <clipPath id="atlas-land">
+                {CONTINENTS.map((c) => (
+                  <path key={c.id} d={pathOf(geo.coasts[c.id]!)} />
+                ))}
+              </clipPath>
+              <symbol id="t-peak" viewBox="-1 -9 20 20">
+                <path d="M0 10 L7 -7 L11 0 L13 -3 L18 10 Z" fill="#b8ab90" stroke="#3b3428" strokeWidth="1" strokeLinejoin="round" />
+                <path d="M5 -2.5 L7 -7 L9 -2.5 L7.5 -1.5 Z" fill="#fbf8f0" />
+                <path d="M7 -7 L8 10" stroke="#8d8068" strokeWidth=".8" />
+              </symbol>
+              <symbol id="t-tree" viewBox="-1 -9 20 20">
+                <path d="M4 8 L9 -6 L14 8 Z" fill="#5d7a3e" stroke="#2f3b22" strokeWidth=".9" strokeLinejoin="round" />
+                <path d="M9 8 v2.5" stroke="#5b4330" strokeWidth="1.6" />
+                <path d="M-1 9 L3 0 L7 9 Z M11 9 L15 1 L19 9 Z" fill="#6f8b48" stroke="#2f3b22" strokeWidth=".7" strokeLinejoin="round" />
+              </symbol>
+              <symbol id="t-field" viewBox="-1 -9 20 20">
+                <path d="M0 0 L18 -3 L18 8 L0 10 Z" fill="#d9c27a" stroke="#7e6a33" strokeWidth=".8" />
+                <path d="M0 3.5 L18 1 M0 7 L18 4.5" stroke="#9a8440" strokeWidth=".7" />
+              </symbol>
+              <symbol id="t-dune" viewBox="-1 -9 20 20">
+                <path d="M0 8 Q5 -1 10 8 M8 6 Q13 -3 19 6" fill="none" stroke="#9a6d2e" strokeWidth="1.3" strokeLinecap="round" />
+              </symbol>
+              <symbol id="t-hill" viewBox="-1 -9 20 20">
+                <path d="M1 8 Q9 -4 17 8" fill="#c9bc93" stroke="#5f5440" strokeWidth="1" />
+              </symbol>
               <pattern id="atlas-frontier" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
                 <rect width="14" height="14" fill="#c4c9a2" />
                 <line x1="0" y1="0" x2="0" y2="14" stroke="#8f9670" strokeWidth="3" />
@@ -192,9 +233,15 @@ export function Atlas({
                 </clipPath>
               ))}
             </defs>
-            <rect x={-WORLD_W} y={-WORLD_H} width={WORLD_W * 3} height={WORLD_H * 3} fill="var(--sea-deep)" />
+            <rect x={-WORLD_W} y={-WORLD_H} width={WORLD_W * 3} height={WORLD_H * 3} fill="#6f98a6" />
+            <rect width={WORLD_W} height={WORLD_H} fill="url(#atlas-sea)" />
+            <rect x={-WORLD_W} y={-WORLD_H} width={WORLD_W * 3} height={WORLD_H * 3} fill="url(#atlas-waves)" pointerEvents="none" />
             {CONTINENTS.map((c) => (
-              <path key={`shelf-${c.id}`} d={pathOf(geo.coasts[c.id]!)} fill="none" stroke="var(--sea-shallow)" strokeWidth={14 * u} strokeLinejoin="round" opacity=".8" />
+              <g key={`shelf-${c.id}`} pointerEvents="none">
+                <path d={pathOf(geo.coasts[c.id]!)} fill="none" stroke="#bfdbdf" strokeWidth={Math.max(26, 18 * u)} strokeLinejoin="round" opacity=".55" />
+                <path d={pathOf(geo.coasts[c.id]!)} fill="none" stroke="#e7f2f2" strokeWidth={Math.max(12, 8 * u)} strokeLinejoin="round" opacity=".5" />
+                <path d={pathOf(geo.coasts[c.id]!)} fill="#efe3c6" />
+              </g>
             ))}
             {geo.provinces.map((pv) => {
               const c = COUNTRY[pv.country]!;
@@ -222,6 +269,16 @@ export function Atlas({
                 </path>
               );
             })}
+            {detail !== 'site' && (
+              <g pointerEvents="none" className="atlas-terrain">
+                {marks
+                  .filter((m) => m.x > cam.x - 30 && m.x < cam.x + cam.w + 30 && m.y > cam.y - 30 && m.y < cam.y + cam.h + 30)
+                  .map((m, i) => (
+                    <use key={i} href={`#t-${m.kind}`} x={m.x - 13} y={m.y - 13} width={26} height={26} opacity={COUNTRY[geo.byId[m.province]!.country]!.sovereignty.kind === 'player' ? 0.8 : 0.9} />
+                  ))}
+              </g>
+            )}
+            <rect x={cam.x} y={cam.y} width={cam.w} height={cam.h} filter="url(#atlas-grain)" clipPath="url(#atlas-land)" pointerEvents="none" />
             {CONTINENTS.map((c) => (
               <g key={`b-${c.id}`} clipPath={`url(#coast-${c.id})`} pointerEvents="none">
                 {geo.countryBorders[c.id]!.map(([a, b], i) => (
@@ -293,7 +350,9 @@ export function Atlas({
                   </g>
                 );
               })}
-            {detail === 'site' && HARBORS.map((h) => <SiteDetail key={`d-${h}`} h={h} u={u} />)}
+            {detail === 'site' && HARBORS.map((h) => <SiteDetail key={`d-${h}`} h={h} coast={geo.coasts[SITES[h].island]!} />)}
+            {detail === 'region' && me && <OwnAssets me={me} u={u} />}
+            {detail !== 'world' && <TradeRoutes p={p} me={me} u={u} />}
             {detail !== 'world' &&
               HARBORS.map((h) => {
                 const s = SITES[h];
@@ -323,29 +382,153 @@ export function Atlas({
   );
 }
 
-/** Close-up miniatures of a harbor town: quays, warehouses and a lighthouse (decorative). */
-function SiteDetail({ h, u }: { h: HarborId; u: number }) {
-  const [x, y] = SITES[h].at;
-  const s = Math.max(0.6, Math.min(1, u * 4));
-  const houses: [number, number][] = [[-30, 6], [-20, 12], [-8, 8], [8, 10], [20, 6], [28, 14], [-14, 20], [4, 22]];
+type P2 = [number, number];
+const HUB = (n: NationId): P2 => COUNTRY[n]!.center;
+const goodsText = (s: Partial<Stock> | undefined) =>
+  (['capital', 'grain', 'iron', 'fuel'] as const)
+    .filter((k) => (s?.[k] ?? 0) > 0)
+    .map((k) => `${s![k]} ${k}`)
+    .join(', ') || 'nothing';
+
+export interface AtlasTrade {
+  key: string;
+  a: NationId;
+  b: NationId;
+  kind: 'shipped' | 'offer';
+  status: string;
+  text: string;
+}
+
+/**
+ * Trades to draw: shipments settled this round (or last round while this one is still being negotiated), which are
+ * public, and your own open offers this round, which only you (and the other party) can see.
+ */
+export function atlasTrades(p: Projection, me: OwnNationView | null): AtlasTrade[] {
+  let round = p.round;
+  let settled = p.events.filter((e) => e.type === 'TRADE_SETTLED' && e.round === round);
+  if (!settled.length && p.phase === 'DIPLOMACY') {
+    round = p.round - 1;
+    settled = p.events.filter((e) => e.type === 'TRADE_SETTLED' && e.round === round);
+  }
+  const out: AtlasTrade[] = settled.map((e) => {
+    const [a, b] = e.data['parties'] as [NationId, NationId];
+    const o = e.data['outbound'] as Partial<Record<NationId, Partial<Stock>>>;
+    return { key: `s${e.seq}`, a, b, kind: 'shipped', status: round === p.round ? 'shipped this round' : `shipped in round ${round}`, text: `${SHORT[a]} sent ${goodsText(o[a])}; ${SHORT[b]} sent ${goodsText(o[b])}` };
+  });
+  for (const t of me?.trades ?? []) {
+    if (t.round !== p.round || (t.status !== 'PROPOSED' && t.status !== 'LOCKED')) continue;
+    const [a, b] = t.parties;
+    out.push({ key: t.id, a, b, kind: 'offer', status: t.status === 'LOCKED' ? 'agreed, ships when Negotiate ends' : t.proposer === me!.id ? 'your offer, waiting' : 'offer to you', text: `${SHORT[a]} sends ${goodsText(t.outbound[a])}; ${SHORT[b]} sends ${goodsText(t.outbound[b])}` });
+  }
+  return out;
+}
+
+/** Trade routes across the strait: shipped trades as the sender's dashed colour; offers as a dotted ink line. */
+function TradeRoutes({ p, me, u }: { p: Projection; me: OwnNationView | null; u: number }) {
+  const list = atlasTrades(p, me);
+  return (
+    <g className="atlas-routes" pointerEvents="none">
+      {list.map((t, i) => {
+        const A = HUB(t.a);
+        const B = HUB(t.b);
+        // Bow each route sideways from the straight line, clear of the harbor islands.
+        const bend = (i % 2 ? 1 : -1) * (80 + 26 * Math.floor(i / 2));
+        const len = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+        const c: P2 = [(A[0] + B[0]) / 2 - ((B[1] - A[1]) / len) * bend, (A[1] + B[1]) / 2 + ((B[0] - A[0]) / len) * bend];
+        const mid: P2 = [(A[0] + 2 * c[0] + B[0]) / 4, (A[1] + 2 * c[1] + B[1]) / 4];
+        const d = `M${A[0]} ${A[1]} Q${c[0]} ${c[1]} ${B[0]} ${B[1]}`;
+        const offer = t.kind === 'offer';
+        return (
+          <g key={t.key} className={`route ${t.kind}`}>
+            <path d={d} fill="none" stroke="#fbf6ea" strokeWidth={(offer ? 5 : 7) * u} opacity=".7" />
+            <path d={d} fill="none" stroke={offer ? 'var(--ink)' : COLOR[t.a]} strokeWidth={(offer ? 2.2 : 3.4) * u} strokeDasharray={offer ? `${1.5 * u} ${5 * u}` : `${12 * u} ${7 * u}`} strokeLinecap="round" />
+            <g transform={`translate(${mid[0]} ${mid[1]}) scale(${u})`}>
+              <path d="M-9 2 h18 l-4 5 h-10 Z" fill="#6b4a2b" stroke="var(--ink)" strokeWidth="1" />
+              <path d="M0 2 V-12 L8 0 Z" fill={offer ? '#fff' : COLOR[t.a]} stroke="var(--ink)" strokeWidth="1" />
+              <text y={20} textAnchor="middle" className="atlas-route-label" fontSize={10}>
+                {offer ? `${t.status}: ` : ''}
+                {t.text}
+              </text>
+            </g>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+const ASSET_ICON = { farm: grainUrl, mine: ironUrl, well: fuelUrl, factory: factoryUrl } as const;
+
+/** Your own farms, mines, wells and factories, live from your nation, spread over your provinces. */
+function OwnAssets({ me, u }: { me: OwnNationView; u: number }) {
+  const geo = worldGeometry();
+  const provs = geo.provinces.filter((pv) => pv.country === me.id);
+  const icons = (['farm', 'mine', 'well', 'factory'] as const).flatMap((k) => Array.from({ length: me.assets[k] }, () => k));
+  return (
+    <g pointerEvents="none" className="atlas-assets">
+      {icons.map((k, i) => {
+        const pv = provs[i % provs.length]!;
+        const slot = Math.floor(i / provs.length);
+        const x = pv.seed[0] + (slot - 0.5) * 22 * u;
+        const y = pv.seed[1] + 12 * u;
+        return (
+          <g key={i} transform={`translate(${x} ${y}) scale(${u})`}>
+            <circle r="10" fill="#fbf6ea" stroke="var(--ink)" strokeWidth="1.2" />
+            <image href={ASSET_ICON[k]} x="-7" y="-7" width="14" height="14" />
+            <title>{k}</title>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Close-up of a harbor town on its island: beach, meadow, woods, town, quays, lighthouse, ships (decorative). */
+function SiteDetail({ h, coast }: { h: HarborId; coast: P2[] }) {
+  const [cx, cy] = SITES[h].at;
+  const inset = (k: number) => pathOf(coast.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k] as P2));
+  const trees: P2[] = [[-30, -22], [-22, -28], [-12, -30], [0, -32], [12, -28], [24, -22], [-34, -10], [30, -12], [-18, -18], [18, -16], [6, -22], [-6, -20]];
+  const houses: [number, number, string][] = [[-22, 6, '#b4583a'], [-13, 9, '#8c4a35'], [-4, 7, '#b4583a'], [6, 9, '#9a5a3c'], [15, 6, '#b4583a'], [-17, 15, '#8c4a35'], [-7, 16, '#b4583a'], [3, 16, '#8c4a35'], [12, 15, '#b4583a']];
   return (
     <g pointerEvents="none" className="site-detail">
-      <path d={`M${x - 34} ${y + 24} h68 M${x - 20} ${y + 24} v14 M${x} ${y + 24} v16 M${x + 20} ${y + 24} v14`} stroke="#7a5a35" strokeWidth={2.2 * s} fill="none" />
-      {houses.map(([dx, dy], i) => (
-        <g key={i} transform={`translate(${x + dx} ${y + dy})`}>
-          <rect x={-3.2} y={-2.5} width={6.4} height={5} fill="#f3ead6" stroke="var(--ink)" strokeWidth={0.4} />
-          <path d="M-3.8 -2.5 L0 -5.8 L3.8 -2.5 Z" fill={i % 3 ? '#b4583a' : '#8c4a35'} stroke="var(--ink)" strokeWidth={0.4} />
+      <path d={pathOf(coast)} fill="#e4cd92" />
+      <path d={inset(0.84)} fill="#a8bb72" />
+      <path d={inset(0.6)} fill="#94ab62" opacity=".7" />
+      {[[-26, -2], [22, -4]].map(([dx, dy], i) => (
+        <path key={`r${i}`} d={`M${cx + dx! - 7} ${cy + dy! + 4} L${cx + dx!} ${cy + dy! - 6} L${cx + dx! + 8} ${cy + dy! + 4} Z`} fill="#a79c86" stroke="#4a4234" strokeWidth=".5" />
+      ))}
+      {trees.map(([dx, dy], i) => (
+        <g key={`t${i}`} transform={`translate(${cx + dx} ${cy + dy})`}>
+          <circle r="3.6" fill={i % 2 ? '#5d7a3e' : '#6f8b48'} stroke="#2f3b22" strokeWidth=".4" />
+          <circle cx="-1" cy="-1" r="1.4" fill="#8aa75a" />
         </g>
       ))}
-      <g transform={`translate(${x + 38} ${y - 18})`}>
-        <rect x={-2} y={-9} width={4} height={11} fill="#f3ead6" stroke="var(--ink)" strokeWidth={0.4} />
-        <rect x={-2} y={-6} width={4} height={1.6} fill="#b4583a" />
-        <circle cx={0} cy={-10.5} r={1.8} fill="#f2c94c" stroke="var(--ink)" strokeWidth={0.3} />
+      <path d={`M${cx - 28} ${cy + 22} Q${cx} ${cy + 26} ${cx + 28} ${cy + 22}`} stroke="#c9b27a" strokeWidth="5" fill="none" />
+      {houses.map(([dx, dy, roof], i) => (
+        <g key={`h${i}`} transform={`translate(${cx + dx} ${cy + dy})`}>
+          <rect x={-3.4} y={-2.2} width={6.8} height={5} fill="#f3ead6" stroke="#3b3428" strokeWidth=".4" />
+          <rect x={0.6} y={0.4} width={1.6} height={2.4} fill="#6b4a2b" />
+          <path d="M-4 -2.2 L0 -5.6 L4 -2.2 Z" fill={roof} stroke="#3b3428" strokeWidth=".4" />
+        </g>
+      ))}
+      <g transform={`translate(${cx + 2} ${cy - 1})`}>
+        <rect x={-5} y={-6} width={10} height={7} fill="#e9dfc8" stroke="#3b3428" strokeWidth=".5" />
+        <path d="M-6 -6 L0 -11 L6 -6 Z" fill="#6f5a43" stroke="#3b3428" strokeWidth=".5" />
+        <rect x={-1.2} y={-14} width={2.4} height={4} fill="#e9dfc8" stroke="#3b3428" strokeWidth=".4" />
       </g>
-      {[[-26, 34], [14, 40]].map(([dx, dy], i) => (
-        <g key={i} transform={`translate(${x + dx!} ${y + dy!})`}>
-          <path d="M-5 0 h10 l-2 2.6 h-6 Z" fill="#6b4a2b" stroke="var(--ink)" strokeWidth={0.3} />
-          <path d="M0 0 V-8 L4.5 -1.5 Z" fill="#f6f0e2" stroke="var(--ink)" strokeWidth={0.3} />
+      <path d={`M${cx - 30} ${cy + 30} H${cx + 30} M${cx - 20} ${cy + 30} V${cy + 42} M${cx} ${cy + 30} V${cy + 45} M${cx + 20} ${cy + 30} V${cy + 42}`} stroke="#7a5a35" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+      <g transform={`translate(${cx + 40} ${cy - 6})`}>
+        <path d="M-5 4 h10 l-2 -3 h-6 Z" fill="#a79c86" />
+        <rect x={-2} y={-10} width={4} height={12} fill="#f3ead6" stroke="#3b3428" strokeWidth=".4" />
+        <rect x={-2} y={-6} width={4} height={1.8} fill="#b4583a" />
+        <rect x={-2} y={-1} width={4} height={1.8} fill="#b4583a" />
+        <circle cy={-11.5} r={2} fill="#f2c94c" stroke="#3b3428" strokeWidth=".3" />
+      </g>
+      {[[-22, 50, 1], [16, 54, 0.85], [-48, 30, 0.75], [52, 36, 0.8]].map(([dx, dy, k], i) => (
+        <g key={`s${i}`} transform={`translate(${cx + dx!} ${cy + dy!}) scale(${k})`}>
+          <path d="M-8 0 h16 l-3 3.4 h-10 Z" fill="#6b4a2b" stroke="#3b3428" strokeWidth=".4" />
+          <path d="M-1 0 V-12 L6 -1 Z M-2 0 V-9 L-7 -1 Z" fill="#f6f0e2" stroke="#3b3428" strokeWidth=".4" />
+          <path d="M-14 6 q3 -2 6 0 M8 7 q3 -2 6 0" stroke="#e9f3f4" strokeWidth=".7" fill="none" />
         </g>
       ))}
     </g>
@@ -371,6 +554,29 @@ function Minimap({ cam, coasts, onJump }: { cam: Rect; coasts: Record<string, [n
       <rect x={REGION.bounds.x} y={REGION.bounds.y} width={REGION.bounds.w} height={REGION.bounds.h} fill="none" stroke="var(--brass)" strokeWidth="18" strokeDasharray="40 30" />
       <rect x={cam.x} y={cam.y} width={Math.min(cam.w, WORLD_W)} height={Math.min(cam.h, WORLD_H)} fill="none" stroke="var(--ink)" strokeWidth="24" />
     </svg>
+  );
+}
+
+/** Your trades with one nation: this round's offers and the shipments so far (public). */
+function TradesWith({ p, me, n }: { p: Projection; me: OwnNationView; n: NationId }) {
+  const now = atlasTrades(p, me).filter((t) => (t.a === n || t.b === n) && (t.a === me.id || t.b === me.id));
+  const shipped = p.events.filter((e) => e.type === 'TRADE_SETTLED' && (e.data['parties'] as NationId[]).includes(n) && (e.data['parties'] as NationId[]).includes(me.id)).length;
+  return (
+    <div className="card-inner">
+      <p className="ctx-kicker">You and {SHORT[n]}</p>
+      {now.length ? (
+        now.map((t) => (
+          <p key={t.key} className={`trade-line ${t.kind}`}>
+            <b>{t.status}</b>: {t.text}
+          </p>
+        ))
+      ) : (
+        <p className="ctx-meta">No open offers this round.</p>
+      )}
+      <small>
+        {shipped} trade{shipped === 1 ? '' : 's'} shipped between you so far.
+      </small>
+    </div>
   );
 }
 
@@ -429,7 +635,10 @@ function ContextPanel({
         {province && c.provinces > 1 && <p className="ctx-kicker">Province of {c.name}</p>}
         {province && c.provinces > 1 && <h3 className="ctx-title">{province.name}</h3>}
         {n ? (
-          <NationCard p={p} me={me} n={n} goTo={goTo} tradeWith={tradeWith} onClose={onClear} />
+          <>
+            <NationCard p={p} me={me} n={n} goTo={goTo} tradeWith={tradeWith} onClose={onClear} />
+            {me && n !== me.id && <TradesWith p={p} me={me} n={n} />}
+          </>
         ) : (
           <div className="card-inner">
             <header>

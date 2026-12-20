@@ -2,7 +2,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Atlas } from '../../src/client/Atlas.js';
+import { Atlas, atlasTrades } from '../../src/client/Atlas.js';
 import { createGame } from '../../src/engine/engine.js';
 import { projectFor } from '../../src/engine/projection.js';
 import { initialNav, openSite, select, zoomToRegion } from '../../src/map/nav.js';
@@ -53,4 +53,27 @@ describe('atlas', () => {
       expect(render(h, n, at)).toBe(render(g, n, at));
     });
   }
+});
+
+describe('atlas trade', () => {
+  it('draws a shipped trade as a route and lists it in the nation panel', () => {
+    const p = projectFor(createGame(RULES_V0_2.version), 'MERIDIAN');
+    p.events.push({
+      seq: 9999,
+      round: p.round,
+      phase: 'DIPLOMACY',
+      type: 'TRADE_SETTLED',
+      visibility: { scope: 'PUBLIC' },
+      deltas: [],
+      data: { parties: ['MERIDIAN', 'AZHAR'], outbound: { MERIDIAN: { capital: 2 }, AZHAR: { fuel: 1 } } },
+    } as never);
+    const list = atlasTrades(p, p.me);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.text).toBe('Meridian sent 2 capital; Azhar sent 1 fuel');
+    const html = renderToStaticMarkup(createElement(Atlas, { p, me: p.me, initial: initialNav() }));
+    expect(html).toContain('class="route shipped"');
+    const panel = renderToStaticMarkup(createElement(Atlas, { p, me: p.me, initial: select(initialNav(), { kind: 'country', id: 'AZHAR' }) }));
+    expect(panel).toContain('trade-line shipped');
+    expect(panel).toContain('1 trade shipped between you so far');
+  });
 });

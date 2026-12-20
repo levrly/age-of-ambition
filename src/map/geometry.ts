@@ -3,7 +3,7 @@
  * cells of each continent clipped to its coast, province adjacency, and the borders between countries.
  * Same input, same output: no randomness outside the seeded generator below.
  */
-import { CONTINENTS, COUNTRIES, type Country, type Pt } from './world.js';
+import { CONTINENTS, COUNTRIES, TERRAIN, type Country, type Pt, type Terrain } from './world.js';
 
 export interface Province {
   id: string;
@@ -217,3 +217,50 @@ export function worldGeometry(): WorldGeometry {
 }
 
 export const pathOf = (poly: Pt[]) => (poly.length ? `M${poly.map((p) => `${p[0]} ${p[1]}`).join('L')}Z` : '');
+
+export interface TerrainMark {
+  x: number;
+  y: number;
+  kind: 'peak' | 'tree' | 'field' | 'dune' | 'hill';
+  province: string;
+}
+
+let terrainCache: TerrainMark[] | null = null;
+
+/** Decorative terrain marks inside each province, placed by seeded sampling (same every time). */
+export function terrainMarks(): TerrainMark[] {
+  if (terrainCache) return terrainCache;
+  const g = worldGeometry();
+  const out: TerrainMark[] = [];
+  const pick: Record<Terrain, TerrainMark['kind'][]> = {
+    mountains: ['peak', 'peak', 'peak', 'hill', 'tree'],
+    forest: ['tree', 'tree', 'tree', 'hill'],
+    fields: ['field', 'field', 'tree', 'hill'],
+    dunes: ['dune', 'dune', 'dune', 'hill'],
+    mixed: ['tree', 'hill', 'field', 'peak'],
+    tundra: ['hill', 'peak'],
+  };
+  for (const p of g.provinces) {
+    if (p.area < 8000) continue;
+    const rnd = mulberry32(hash(`terrain:${p.id}`));
+    const kinds = pick[TERRAIN[p.country] ?? 'mixed'];
+    const xs = p.polygon.map((q) => q[0]);
+    const ys = p.polygon.map((q) => q[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const want = Math.min(9, Math.max(2, Math.round(p.area / 9000)));
+    const placed: Pt[] = [];
+    for (let tries = 0; placed.length < want && tries < want * 25; tries++) {
+      const pt: Pt = [x0 + rnd() * (x1 - x0), y0 + rnd() * (y1 - y0)];
+      if (!pointInPolygon(pt, p.polygon)) continue;
+      // Keep clear of the label at the seed and of other marks.
+      if (Math.hypot(pt[0] - p.seed[0], pt[1] - p.seed[1]) < 34) continue;
+      if (placed.some((q) => Math.hypot(q[0] - pt[0], q[1] - pt[1]) < 38)) continue;
+      // Not right on the coast.
+      if (p.polygon.some((q) => Math.hypot(q[0] - pt[0], q[1] - pt[1]) < 16)) continue;
+      placed.push(pt);
+      out.push({ x: Math.round(pt[0]), y: Math.round(pt[1]), kind: kinds[Math.floor(rnd() * kinds.length)]!, province: p.id });
+    }
+  }
+  terrainCache = out;
+  return out;
+}

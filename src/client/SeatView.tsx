@@ -140,7 +140,6 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
         <>
           <FlowBar view={view} token={session.token} serverNow={serverNow} me={me.id} unsaved={ordersDirty && p.phase === 'DOMESTIC' ? () => saveOrdersRef.current?.() ?? Promise.resolve(true) : null} />
           <FlowWhatNow view={view} me={me} goTo={goTo} />
-          {p.phase === 'DIPLOMACY' && <FirstMovesPanel p={p} goTo={goTo} />}
         </>
       ) : (
         <WhatNow p={p} me={me} seated={seated} goTo={goTo} />
@@ -181,6 +180,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
           )}
         </section>
       )}
+      {flow && p.phase === 'DIPLOMACY' && <FirstMovesPanel p={p} goTo={goTo} />}
       <main className="layout">
         <div className="col-left">
           {!flow && (

@@ -198,3 +198,13 @@ export const SEAS: { name: string; at: Pt; size?: number }[] = [
 ];
 
 export const WORLD_RECT: Rect = { x: 0, y: 0, w: WORLD_W, h: WORLD_H };
+
+/** Dominant landscape per country, for the map's terrain drawings only (no rule effect). */
+export type Terrain = 'mountains' | 'forest' | 'fields' | 'dunes' | 'mixed' | 'tundra';
+export const TERRAIN: Record<string, Terrain> = {
+  IRON: 'mountains', MERIDIAN: 'mixed', CONTINENTAL: 'fields', AZHAR: 'dunes',
+  LORIAN: 'forest', VALEN: 'fields', HESPER: 'mountains', NERIDIA: 'mixed', CARROW: 'forest', BRENN: 'mountains', CALDER: 'fields', OSTVALE: 'forest',
+  SABLE: 'fields', TALVAR: 'fields', PELAGOS: 'dunes', ORINTH: 'dunes', ZAMIR: 'dunes',
+  ARDEN: 'mountains', HALVREN: 'forest', CORVANE: 'mountains', ILVANE: 'forest', MORROW_U: 'mixed', DUNHOLT: 'mountains', SAREN: 'fields',
+  TALMAR: 'fields', KESTREL: 'forest', WILDS: 'mixed', OPENLANDS: 'forest', FROST: 'tundra', ISLES_1: 'mixed', ISLES_2: 'mixed', MARAVIA: 'mixed', ESTORIA: 'mixed',
+};
