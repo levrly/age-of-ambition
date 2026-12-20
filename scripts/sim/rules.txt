@@ -1,0 +1,69 @@
+How to play Meridian Strait (the in-game "How to play" page, ruleset v0.2, copied as text)
+
+THE GOAL
+Four nations compete for 5 rounds. At the end, the nation with the most National Power (out of 100) wins. It counts three
+things, mostly from rounds 4 and 5:
+- Economy (up to 50): farms, mines, wells and factories that are actually used, steady income each round, and the capital you save.
+- Harbors (up to 40): rights at, or control of, Maravia and Estoria. Better rights score more.
+- Army (up to 10): task groups you have paid for and still hold at the end.
+You see your own National Power after every round (the same formula, applied to the last round). Rivals' scores stay hidden
+until the end. Each nation also has a secret objective: it scores nothing, but it is revealed at the end.
+
+YOUR ECONOMY
+- Each farm makes 2 grain, each mine 2 iron, each oil well 2 fuel, every round.
+- A factory turns 1 iron + 1 fuel into 5 capital. That is the main way to make money.
+- Your people eat up to 2 grain a round and pay 1 capital for each. Spare grain sells at 2 for 1.
+- Outside market (in the Orders phase): buy grain at 2 capital a unit, iron or fuel at 3. Sell 3 iron or 3 fuel for 1 capital.
+  It always works, but trading with another player is almost always the better deal.
+- There is no debt. If you can't pay for something, it doesn't happen.
+
+Nation                  Starts with                                        Short of
+Iron Republic           2 mines, 1 factory, 10 capital                     fuel and grain
+Meridian Commonwealth   2 factories, 1 farm, shipping 6, 14 capital        iron and fuel
+Continental Union       2 farms, 1 mine, 10 capital                        fuel, and has no factory
+Azhar Federation        2 oil wells, 1 farm, 10 capital                    iron, and has no factory
+Nobody can do everything alone. That is why you trade.
+
+A ROUND, STEP BY STEP
+- Negotiate (about 4 minutes). Production has arrived. Talk, trade and bid for harbor rights. A trade locks when both sides
+  accept and is delivered when the phase ends. Shipping is picked for you: the nation sending goods carries what it can, the
+  other side carries the rest. If you both run out, name a third nation as carrier, usually for a fee.
+- Orders (about 3 minutes). One screen: buy or sell on the outside market, run your factories, order builds for next round
+  and send task groups to attack a harbor. Army upkeep is paid: 1 capital per group at home, 2 at a harbor. The screen shows
+  exactly what you will have after income and upkeep.
+- Results. Harbor battles are decided and the news is published. Check your National Power.
+The clock starts by itself. When you are done, press I'm ready; the phase ends as soon as every player is ready. Each player
+can add 30 seconds once per phase. When the clock reaches 0:00 anyone may close the phase. Anything you haven't saved is
+skipped: your factories still run as far as they can, and your groups stay put.
+
+BUILDING (Orders phase)
+Build                                 Cost                 Gives you, from next round
+Farm                                  4 capital + 1 iron   +2 grain a round
+Mine (Iron, Continental only)         4 + 1 iron           +2 iron a round
+Oil well (Azhar only)                 5 + 1 iron           +2 fuel a round
+Factory                               5 + 2 iron           1 iron + 1 fuel -> 5 capital
+Merchant fleet                        3 + 1 iron           +2 shipping
+Task group                            5 + 2 iron           one more army unit
+Builds in the last round never start working, so they're wasted.
+
+HARBORS
+Maravia and Estoria start neutral. During Negotiate you can buy rights there. They start next round.
+Right                     Price             Lasts      Gives each round
+Ordinary access           1 capital         1 round    +1 shipping
+Secured access            3 capital         2 rounds   +2 shipping
+Preferential concession   bid, at least 3   2 rounds   +3 shipping, +1 capital
+Primary concession        bid, at least 6   2 rounds   +4 shipping, +2 capital
+Anyone can buy access. Each harbor has only one concession at a time: the highest bid wins it, and losing bids pay nothing.
+
+ARMY
+- Each active task group has strength 1. A neutral harbor defends with strength 1. The higher strength wins, and a tie goes
+  to the defender.
+- Attacking costs 1 fuel per group. You need at least 2 groups to take a neutral harbor.
+- Capturing a harbor cancels everyone's rights there. Holding it costs 2 capital a round on top of 2 per group stationed
+  there. It starts damaged; repairing it costs 2 capital + 1 iron.
+- Nobody can attack another nation's homeland or its shipping.
+
+TIPS FOR YOUR FIRST GAME
+- Start with a trade that gets your factories running. That is usually the fastest money.
+- Talk out loud. Offers are easier to agree face to face, then enter on screen.
+- The board and the news show what everyone can see. Your own details are private.

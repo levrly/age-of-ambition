@@ -100,6 +100,32 @@
         ".room/playtest-2.json"
       ],
       "port": 5174
+    },
+    {
+      "name": "sim-a",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "scripts/sim/host.ts",
+        "--session",
+        "A",
+        "--port",
+        "5190"
+      ],
+      "port": 5190
+    },
+    {
+      "name": "sim-b",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "scripts/sim/host.ts",
+        "--session",
+        "B",
+        "--port",
+        "5191"
+      ],
+      "port": 5191
     }
   ]
 }

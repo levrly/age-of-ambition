@@ -1,0 +1,1937 @@
+{
+ "name": "simulated-playtest-B",
+ "scenarioVersion": "meridian-strait/0.2",
+ "description": "Simulated playtest session B: four AI players in a v0.2 room. Not a human playtest.",
+ "commands": [
+  {
+   "command": {
+    "id": "F-0001",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 1,
+    "expectedPhase": "BRIEFING"
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0002",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "IRON",
+     "give": {
+      "fuel": 2
+     },
+     "receive": {
+      "iron": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0003",
+    "actor": "MERIDIAN",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "IRON",
+     "give": {
+      "capital": 2
+     },
+     "receive": {
+      "iron": 1
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0004",
+    "actor": "MERIDIAN",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "AZHAR",
+     "give": {
+      "capital": 2
+     },
+     "receive": {
+      "fuel": 1
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0005",
+    "actor": "IRON",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T1-1"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0006",
+    "actor": "IRON",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T1-2"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0007",
+    "actor": "AZHAR",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T1-3"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0008",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "CONTINENTAL",
+     "give": {
+      "fuel": 2
+     },
+     "receive": {
+      "iron": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0009",
+    "actor": "CONTINENTAL",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "AZHAR",
+     "give": {
+      "iron": 1
+     },
+     "receive": {
+      "fuel": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0010",
+    "actor": "CONTINENTAL",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "IRON",
+     "give": {
+      "grain": 2
+     },
+     "receive": {
+      "capital": 3
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0011",
+    "actor": "MERIDIAN",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "MARAVIA",
+     "tier": "PREFERENTIAL",
+     "amount": 3
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0012",
+    "actor": "MERIDIAN",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "ESTORIA",
+     "tier": "PREFERENTIAL",
+     "amount": 3
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0013",
+    "actor": "CONTINENTAL",
+    "type": "DECLINE_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T1-4"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0014",
+    "actor": "AZHAR",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T1-5"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0015",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "IRON",
+     "give": {
+      "grain": 1
+     },
+     "receive": {
+      "capital": 1
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0016",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 1,
+    "expectedPhase": "DIPLOMACY"
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0017",
+    "actor": "IRON",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "tradeId": "T1-7"
+    }
+   },
+   "expectReject": "WRONG_PHASE"
+  },
+  {
+   "command": {
+    "id": "IRON-0018",
+    "actor": "IRON",
+    "type": "DECLINE_TRADE",
+    "expectedRound": 1,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "tradeId": "T1-6"
+    }
+   },
+   "expectReject": "WRONG_PHASE"
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0019",
+    "actor": "CONTINENTAL",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 1,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 0,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0020",
+    "actor": "MERIDIAN",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 1,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0021",
+    "actor": "IRON",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 1,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 1,
+     "grainPairsToSell": 0,
+     "marketBuy": {
+      "grain": 1,
+      "iron": 1
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0022",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 1,
+    "expectedPhase": "DOMESTIC"
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0023",
+    "actor": "IRON",
+    "type": "SUBMIT_INVESTMENT_ORDERS",
+    "expectedRound": 1,
+    "expectedPhase": "ORDERS",
+    "payload": {
+     "builds": {
+      "factory": 1
+     },
+     "restorations": []
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0024",
+    "actor": "CONTINENTAL",
+    "type": "SUBMIT_INVESTMENT_ORDERS",
+    "expectedRound": 1,
+    "expectedPhase": "ORDERS",
+    "payload": {
+     "builds": {
+      "factory": 1
+     },
+     "restorations": []
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0025",
+    "actor": "AZHAR",
+    "type": "SUBMIT_INVESTMENT_ORDERS",
+    "expectedRound": 1,
+    "expectedPhase": "ORDERS",
+    "payload": {
+     "builds": {
+      "factory": 1
+     },
+     "restorations": []
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0026",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 1,
+    "expectedPhase": "ORDERS"
+   }
+  },
+  {
+   "command": {
+    "id": "F-0027",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 1,
+    "expectedPhase": "RESOLUTION"
+   }
+  },
+  {
+   "command": {
+    "id": "F-0028",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 2,
+    "expectedPhase": "BRIEFING"
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0029",
+    "actor": "MERIDIAN",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "CONTINENTAL",
+     "give": {
+      "capital": 4
+     },
+     "receive": {
+      "iron": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0030",
+    "actor": "MERIDIAN",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "AZHAR",
+     "give": {
+      "capital": 4
+     },
+     "receive": {
+      "fuel": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0031",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "CONTINENTAL",
+     "give": {
+      "fuel": 2
+     },
+     "receive": {
+      "iron": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0032",
+    "actor": "IRON",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "CONTINENTAL",
+     "give": {
+      "iron": 2
+     },
+     "receive": {
+      "grain": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0033",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "IRON",
+     "give": {
+      "fuel": 1
+     },
+     "receive": {
+      "capital": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0034",
+    "actor": "AZHAR",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "ESTORIA",
+     "tier": "ORDINARY",
+     "amount": 1
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0035",
+    "actor": "AZHAR",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "MARAVIA",
+     "tier": "ORDINARY",
+     "amount": 1
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0036",
+    "actor": "IRON",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T2-12"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0037",
+    "actor": "CONTINENTAL",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T2-11"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0038",
+    "actor": "CONTINENTAL",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T2-8"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0039",
+    "actor": "CONTINENTAL",
+    "type": "DECLINE_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T2-10"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0040",
+    "actor": "AZHAR",
+    "type": "DECLINE_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T2-9"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0041",
+    "actor": "MERIDIAN",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "IRON",
+     "give": {
+      "capital": 3
+     },
+     "receive": {
+      "fuel": 1
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0042",
+    "actor": "MERIDIAN",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "CONTINENTAL",
+     "give": {
+      "capital": 3
+     },
+     "receive": {
+      "fuel": 1
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0043",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "MERIDIAN",
+     "give": {
+      "fuel": 2
+     },
+     "receive": {
+      "capital": 6
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0044",
+    "actor": "MERIDIAN",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T2-15"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0045",
+    "actor": "MERIDIAN",
+    "type": "WITHDRAW_TRADE_PROPOSAL",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T2-13"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0046",
+    "actor": "MERIDIAN",
+    "type": "WITHDRAW_TRADE_PROPOSAL",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T2-14"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0047",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 2,
+    "expectedPhase": "DIPLOMACY"
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0048",
+    "actor": "IRON",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 2,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0049",
+    "actor": "MERIDIAN",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 2,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0050",
+    "actor": "CONTINENTAL",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 2,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 1,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0051",
+    "actor": "AZHAR",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 2,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 1,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0052",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 2,
+    "expectedPhase": "DOMESTIC"
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0053",
+    "actor": "CONTINENTAL",
+    "type": "SUBMIT_INVESTMENT_ORDERS",
+    "expectedRound": 2,
+    "expectedPhase": "ORDERS",
+    "payload": {
+     "builds": {
+      "mine": 1
+     },
+     "restorations": []
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0054",
+    "actor": "AZHAR",
+    "type": "SUBMIT_INVESTMENT_ORDERS",
+    "expectedRound": 2,
+    "expectedPhase": "ORDERS",
+    "payload": {
+     "builds": {
+      "well": 1
+     },
+     "restorations": []
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0055",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 2,
+    "expectedPhase": "ORDERS"
+   }
+  },
+  {
+   "command": {
+    "id": "F-0056",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 2,
+    "expectedPhase": "RESOLUTION"
+   }
+  },
+  {
+   "command": {
+    "id": "F-0057",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 3,
+    "expectedPhase": "BRIEFING"
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0058",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "CONTINENTAL",
+     "give": {
+      "fuel": 2
+     },
+     "receive": {
+      "iron": 3
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0059",
+    "actor": "CONTINENTAL",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "MARAVIA",
+     "tier": "PRIMARY",
+     "amount": 6
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0060",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "MERIDIAN",
+     "give": {
+      "fuel": 2
+     },
+     "receive": {
+      "capital": 6
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0061",
+    "actor": "CONTINENTAL",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "ESTORIA",
+     "tier": "PRIMARY",
+     "amount": 6
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0062",
+    "actor": "AZHAR",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "ESTORIA",
+     "tier": "PRIMARY",
+     "amount": 7
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0063",
+    "actor": "AZHAR",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "MARAVIA",
+     "tier": "PREFERENTIAL",
+     "amount": 4
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0064",
+    "actor": "CONTINENTAL",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "AZHAR",
+     "give": {
+      "grain": 2
+     },
+     "receive": {
+      "fuel": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0065",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "IRON",
+     "give": {
+      "fuel": 1
+     },
+     "receive": {
+      "capital": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0066",
+    "actor": "IRON",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T3-19"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0067",
+    "actor": "IRON",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "ESTORIA",
+     "tier": "PRIMARY",
+     "amount": 7
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0068",
+    "actor": "IRON",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "CONTINENTAL",
+     "give": {
+      "iron": 2
+     },
+     "receive": {
+      "grain": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0069",
+    "actor": "MERIDIAN",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T3-17"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0070",
+    "actor": "MERIDIAN",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "CONTINENTAL",
+     "give": {
+      "capital": 4
+     },
+     "receive": {
+      "iron": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0071",
+    "actor": "MERIDIAN",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "MARAVIA",
+     "tier": "PREFERENTIAL",
+     "amount": 4
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0072",
+    "actor": "AZHAR",
+    "type": "DECLINE_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T3-18"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0073",
+    "actor": "MERIDIAN",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "ESTORIA",
+     "tier": "PREFERENTIAL",
+     "amount": 4
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0074",
+    "actor": "CONTINENTAL",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T3-20"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0075",
+    "actor": "CONTINENTAL",
+    "type": "DECLINE_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T3-16"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0076",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "CONTINENTAL",
+     "give": {
+      "fuel": 1
+     },
+     "receive": {
+      "iron": 1
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0077",
+    "actor": "AZHAR",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "MARAVIA",
+     "tier": "PREFERENTIAL",
+     "amount": 5
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0078",
+    "actor": "CONTINENTAL",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T3-22"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0079",
+    "actor": "CONTINENTAL",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T3-21"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0080",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 3,
+    "expectedPhase": "DIPLOMACY"
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0081",
+    "actor": "IRON",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 3,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 0,
+     "marketBuy": {
+      "iron": 1
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0082",
+    "actor": "MERIDIAN",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 3,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0083",
+    "actor": "CONTINENTAL",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 3,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 1,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0084",
+    "actor": "AZHAR",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 3,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 1,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0085",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 3,
+    "expectedPhase": "DOMESTIC"
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0086",
+    "actor": "IRON",
+    "type": "SUBMIT_INVESTMENT_ORDERS",
+    "expectedRound": 3,
+    "expectedPhase": "ORDERS",
+    "payload": {
+     "builds": {
+      "farm": 1
+     },
+     "restorations": []
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0087",
+    "actor": "CONTINENTAL",
+    "type": "SUBMIT_INVESTMENT_ORDERS",
+    "expectedRound": 3,
+    "expectedPhase": "ORDERS",
+    "payload": {
+     "builds": {
+      "factory": 1
+     },
+     "restorations": []
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0088",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 3,
+    "expectedPhase": "ORDERS"
+   }
+  },
+  {
+   "command": {
+    "id": "F-0089",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 3,
+    "expectedPhase": "RESOLUTION"
+   }
+  },
+  {
+   "command": {
+    "id": "F-0090",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 4,
+    "expectedPhase": "BRIEFING"
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0091",
+    "actor": "IRON",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "AZHAR",
+     "give": {
+      "iron": 2
+     },
+     "receive": {
+      "fuel": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0092",
+    "actor": "IRON",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "MARAVIA",
+     "tier": "SECURED",
+     "amount": 3
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0093",
+    "actor": "IRON",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "ESTORIA",
+     "tier": "SECURED",
+     "amount": 3
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0094",
+    "actor": "MERIDIAN",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "MARAVIA",
+     "tier": "SECURED",
+     "amount": 3
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0095",
+    "actor": "MERIDIAN",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "ESTORIA",
+     "tier": "SECURED",
+     "amount": 3
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0096",
+    "actor": "MERIDIAN",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "CONTINENTAL",
+     "give": {
+      "capital": 5
+     },
+     "receive": {
+      "iron": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0097",
+    "actor": "MERIDIAN",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "AZHAR",
+     "give": {
+      "capital": 6
+     },
+     "receive": {
+      "fuel": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0098",
+    "actor": "CONTINENTAL",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "ESTORIA",
+     "tier": "SECURED",
+     "amount": 3
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0099",
+    "actor": "CONTINENTAL",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "AZHAR",
+     "give": {
+      "iron": 2
+     },
+     "receive": {
+      "fuel": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0100",
+    "actor": "AZHAR",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T4-23"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0101",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "MERIDIAN",
+     "give": {
+      "fuel": 4
+     },
+     "receive": {
+      "capital": 12
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0102",
+    "actor": "AZHAR",
+    "type": "SUBMIT_HARBOR_REQUEST",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "harbor": "MARAVIA",
+     "tier": "SECURED",
+     "amount": 3
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0103",
+    "actor": "CONTINENTAL",
+    "type": "DECLINE_TRADE",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T4-24"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0104",
+    "actor": "MERIDIAN",
+    "type": "DECLINE_TRADE",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T4-27"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0105",
+    "actor": "MERIDIAN",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "IRON",
+     "give": {
+      "capital": 6
+     },
+     "receive": {
+      "iron": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0106",
+    "actor": "AZHAR",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T4-25"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0107",
+    "actor": "AZHAR",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T4-26"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0108",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 4,
+    "expectedPhase": "DIPLOMACY"
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0109",
+    "actor": "IRON",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 4,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0110",
+    "actor": "CONTINENTAL",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 4,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 2
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0111",
+    "actor": "AZHAR",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 4,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 1,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0112",
+    "actor": "MERIDIAN",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 4,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 0,
+     "marketBuy": {
+      "iron": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0113",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 4,
+    "expectedPhase": "DOMESTIC"
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0114",
+    "actor": "AZHAR",
+    "type": "SUBMIT_INVESTMENT_ORDERS",
+    "expectedRound": 4,
+    "expectedPhase": "ORDERS",
+    "payload": {
+     "builds": {
+      "factory": 1
+     },
+     "restorations": []
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0115",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 4,
+    "expectedPhase": "ORDERS"
+   }
+  },
+  {
+   "command": {
+    "id": "F-0116",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 4,
+    "expectedPhase": "RESOLUTION"
+   }
+  },
+  {
+   "command": {
+    "id": "F-0117",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 5,
+    "expectedPhase": "BRIEFING"
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0118",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "CONTINENTAL",
+     "give": {
+      "fuel": 1
+     },
+     "receive": {
+      "iron": 1
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0119",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "MERIDIAN",
+     "give": {
+      "fuel": 2
+     },
+     "receive": {
+      "capital": 6
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0120",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "IRON",
+     "give": {
+      "fuel": 1
+     },
+     "receive": {
+      "capital": 3
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0121",
+    "actor": "IRON",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "AZHAR",
+     "give": {
+      "iron": 2
+     },
+     "receive": {
+      "fuel": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0122",
+    "actor": "CONTINENTAL",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "MERIDIAN",
+     "give": {
+      "iron": 2
+     },
+     "receive": {
+      "capital": 5
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0123",
+    "actor": "AZHAR",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T5-32"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0124",
+    "actor": "AZHAR",
+    "type": "WITHDRAW_TRADE_PROPOSAL",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T5-29"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0125",
+    "actor": "AZHAR",
+    "type": "WITHDRAW_TRADE_PROPOSAL",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T5-31"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0126",
+    "actor": "MERIDIAN",
+    "type": "DECLINE_TRADE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T5-30"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0127",
+    "actor": "MERIDIAN",
+    "type": "DECLINE_TRADE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T5-33"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0128",
+    "actor": "MERIDIAN",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "AZHAR",
+     "give": {
+      "capital": 4
+     },
+     "receive": {
+      "fuel": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0129",
+    "actor": "MERIDIAN",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "CONTINENTAL",
+     "give": {
+      "capital": 4
+     },
+     "receive": {
+      "iron": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0130",
+    "actor": "AZHAR",
+    "type": "PROPOSE_TRADE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "counterparty": "MERIDIAN",
+     "give": {
+      "fuel": 2
+     },
+     "receive": {
+      "capital": 5
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0131",
+    "actor": "AZHAR",
+    "type": "WITHDRAW_TRADE_PROPOSAL",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T5-36"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0132",
+    "actor": "AZHAR",
+    "type": "ACCEPT_TRADE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "tradeId": "T5-34"
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0133",
+    "actor": "AZHAR",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 0
+    }
+   },
+   "expectReject": "WRONG_PHASE"
+  },
+  {
+   "command": {
+    "id": "F-0134",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 5,
+    "expectedPhase": "DIPLOMACY"
+   }
+  },
+  {
+   "command": {
+    "id": "IRON-0135",
+    "actor": "IRON",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 5,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "CONTINENTAL-0136",
+    "actor": "CONTINENTAL",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 5,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 1
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "AZHAR-0137",
+    "actor": "AZHAR",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 5,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 0
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "MERIDIAN-0138",
+    "actor": "MERIDIAN",
+    "type": "SUBMIT_DOMESTIC_ORDERS",
+    "expectedRound": 5,
+    "expectedPhase": "DOMESTIC",
+    "payload": {
+     "factoriesToRun": 2,
+     "grainPairsToSell": 0,
+     "marketBuy": {
+      "iron": 2
+     }
+    }
+   }
+  },
+  {
+   "command": {
+    "id": "F-0139",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 5,
+    "expectedPhase": "DOMESTIC"
+   }
+  },
+  {
+   "command": {
+    "id": "F-0140",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 5,
+    "expectedPhase": "ORDERS"
+   }
+  },
+  {
+   "command": {
+    "id": "F-0141",
+    "actor": "FACILITATOR",
+    "type": "ADVANCE_PHASE",
+    "expectedRound": 5,
+    "expectedPhase": "RESOLUTION"
+   }
+  }
+ ],
+ "stateHash": "45548f8558ba31ce8b67c26a0479a76d6310699f9445b0c3881a4ec15fdd98fa"
+}

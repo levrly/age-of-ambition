@@ -172,7 +172,7 @@ export function buildStory(g: Game): GameStory {
     if (m) marketUnits[n] += m.bought.grain + m.bought.iron + m.bought.fuel;
   }
   const shopper = NATION_IDS.reduce((a, b) => (marketUnits[b] > marketUnits[a] ? b : a));
-  if (marketUnits[shopper] > 0) highlights.push({ title: 'Best market customer', text: `${short(shopper)} bought ${marketUnits[shopper]} units from the outside market.` });
+  if (marketUnits[shopper] > 0) highlights.push({ title: 'Best market customer', text: `${short(shopper)} bought ${marketUnits[shopper]} ${marketUnits[shopper] === 1 ? 'unit' : 'units'} from the outside market.` });
 
   const firstShot = g.events.find((e) => e.type === 'HARBOR_CAPTURED' || e.type === 'ATTACK_REPELLED');
   if (firstShot) highlights.push({ title: 'First shot', text: `${short(firstShot.data['by'] as NationId)} attacked ${harbor(firstShot.data['harbor'])} in round ${firstShot.round}.` });
