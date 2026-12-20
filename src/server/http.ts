@@ -1,0 +1,130 @@
+/**
+ * Local HTTP server for the room. JSON API under /api, built client under /.
+ * Clients poll GET /api/state (plan §2: "clients poll for updates").
+ * Tokens travel in the Authorization header, never in URLs or logs.
+ */
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { extname, join, normalize, resolve, sep } from 'node:path';
+import type { DomesticOrders } from '../engine/types.js';
+import type { CommandRequest, Room, RoomResult } from './room.js';
+
+const MAX_BODY = 64 * 1024;
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+
+function send(res: ServerResponse, status: number, body: unknown) {
+  const text = JSON.stringify(body);
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+  res.end(text);
+}
+
+function reply(res: ServerResponse, r: RoomResult<object>) {
+  if (r.ok) send(res, 200, r);
+  else send(res, r.status, { ok: false, code: r.code, message: r.message });
+}
+
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  let size = 0;
+  const chunks: Buffer[] = [];
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > MAX_BODY) throw Object.assign(new Error('Request body too large'), { status: 413 });
+    chunks.push(c as Buffer);
+  }
+  if (!chunks.length) return {};
+  try {
+    const v = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object');
+    return v as Record<string, unknown>;
+  } catch {
+    throw Object.assign(new Error('Body must be a JSON object'), { status: 400 });
+  }
+}
+
+function bearer(req: IncomingMessage): string | null {
+  const h = req.headers.authorization;
+  return h?.startsWith('Bearer ') ? h.slice(7).trim() : null;
+}
+
+function serveStatic(root: string, urlPath: string, res: ServerResponse) {
+  const rootAbs = resolve(root);
+  let rel = decodeURIComponent(urlPath.split('?')[0]!);
+  if (rel === '/' || !extname(rel)) rel = '/index.html'; // single-page app
+  const file = resolve(join(rootAbs, normalize(rel)));
+  if (!file.startsWith(rootAbs + sep)) return send(res, 403, { ok: false, code: 'FORBIDDEN', message: 'Forbidden' });
+  if (!existsSync(file) || !statSync(file).isFile()) {
+    if (!existsSync(join(rootAbs, 'index.html'))) {
+      res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' });
+      return res.end('Client not built. Run `npm run room` (it builds the client first).');
+    }
+    return send(res, 404, { ok: false, code: 'NOT_FOUND', message: 'Not found' });
+  }
+  res.writeHead(200, {
+    'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+    'cache-control': rel === '/index.html' ? 'no-store' : 'public, max-age=3600',
+    'x-content-type-options': 'nosniff',
+  });
+  createReadStream(file).pipe(res);
+}
+
+export function createRoomServer(room: Room, opts: { clientDir: string; log?: (line: string) => void }): Server {
+  const log = opts.log ?? (() => {});
+  return createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://local');
+    const path = url.pathname;
+    try {
+      if (!path.startsWith('/api/')) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { ok: false, code: 'METHOD', message: 'Method not allowed' });
+        return serveStatic(opts.clientDir, path, res);
+      }
+      const token = bearer(req);
+      if (req.method === 'GET') {
+        if (path === '/api/lobby') return send(res, 200, { ok: true, ...room.meta() });
+        if (path === '/api/state') {
+          const since = Number(url.searchParams.get('since') ?? 0);
+          const r = room.view(token);
+          if (r.ok && since && since === r.view.rev) return send(res, 200, { ok: true, unchanged: true, rev: r.view.rev, serverNow: r.view.serverNow });
+          return reply(res, r);
+        }
+        if (path === '/api/facilitator/export') return reply(res, room.export(token));
+        return send(res, 404, { ok: false, code: 'NOT_FOUND', message: 'Unknown endpoint' });
+      }
+      if (req.method !== 'POST') return send(res, 405, { ok: false, code: 'METHOD', message: 'Method not allowed' });
+      const body = await readJson(req);
+      switch (path) {
+        case '/api/join':
+          return reply(res, room.join(String(body['roomCode'] ?? ''), String(body['nation'] ?? '')));
+        case '/api/rejoin':
+          return reply(res, room.rejoin(String(body['roomCode'] ?? ''), String(body['nation'] ?? ''), String(body['rejoinCode'] ?? '')));
+        case '/api/command': {
+          const r = room.command(token, body as unknown as CommandRequest);
+          if (r.ok) log(`${r.commandId} ${String(body['type'])} ${r.accepted ? 'accepted' : `rejected ${r.code}`}`);
+          return reply(res, r);
+        }
+        case '/api/preview/domestic':
+          return reply(res, room.previewDomestic(token, body['orders'] as DomesticOrders));
+        case '/api/facilitator/pause':
+          return reply(res, room.setPaused(token, body['paused'] === true));
+        case '/api/facilitator/clock':
+          return reply(res, room.clockAction(token, body['action'] as 'start' | 'stop' | 'reset' | 'add', Number(body['seconds'] ?? 0)));
+        case '/api/facilitator/release-seat':
+          return reply(res, room.releaseSeat(token, String(body['nation'] ?? '')));
+        default:
+          return send(res, 404, { ok: false, code: 'NOT_FOUND', message: 'Unknown endpoint' });
+      }
+    } catch (e) {
+      const status = (e as { status?: number }).status ?? 500;
+      if (status === 500) log(`ERROR ${(e as Error).stack ?? String(e)}`);
+      send(res, status, { ok: false, code: status === 500 ? 'SERVER_ERROR' : 'BAD_REQUEST', message: status === 500 ? 'Server error (see the room log)' : (e as Error).message });
+    }
+  });
+}
