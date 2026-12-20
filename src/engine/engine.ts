@@ -4,6 +4,7 @@
  */
 import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
 import { OBJECTIVES_V0_1 } from '../scenario/meridian-strait.v0_1.objectives.js';
+import { RULES_V0_1_VERSION, rulesFor } from '../scenario/rulesets.js';
 import { runBriefing } from './briefing.js';
 import { acceptTrade, closeDiplomacy, declineTrade, proposeTrade, submitHarborRequest, voteCancelTrade, withdrawHarborRequest, withdrawProposal } from './diplomacy.js';
 import { closeDomestic, submitDomesticOrders } from './domestic.js';
@@ -29,12 +30,16 @@ const PLAYER_COMMANDS: Record<string, Phase> = {
   SUBMIT_INVESTMENT_ORDERS: 'ORDERS',
 };
 
-/** A new game at round 1, with the round-1 briefing (activation, capacity, production) already run. */
-export function createGame(): Game {
+/**
+ * A new game at round 1, with the round-1 briefing (activation, capacity, production) already run.
+ * `version` picks the ruleset (src/scenario/rulesets.ts); v0.1 is the default and is unchanged.
+ */
+export function createGame(version: string = RULES_V0_1_VERSION): Game {
+  const rules = rulesFor(version);
   const nations = {} as Record<NationId, Nation>;
   for (const n of NATION_IDS) {
     const t = S.nations[n];
-    const inventory = { capital: t.capital, ...S.startingGoods };
+    const inventory = { capital: t.capital, ...rules.startingGoods[n] };
     const groups = Array.from({ length: S.startingGroupsAtHome }, (_, i) => ({
       id: `${n}-G${i + 1}`,
       location: 'HOME' as const,
@@ -72,7 +77,7 @@ export function createGame(): Game {
     };
   }
   const game: Game = {
-    scenarioVersion: S.version,
+    scenarioVersion: rules.version,
     round: 1,
     phase: 'BRIEFING',
     nextSeq: 1,
@@ -91,7 +96,7 @@ export function createGame(): Game {
     result: null,
   };
   const ctx = new Ctx(game);
-  ctx.emit('GAME_CREATED', PUBLIC, { scenarioVersion: S.version, rounds: S.rounds });
+  ctx.emit('GAME_CREATED', PUBLIC, { scenarioVersion: rules.version, rounds: S.rounds });
   runBriefing(ctx);
   assertInvariants(game);
   return game;

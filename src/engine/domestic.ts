@@ -1,8 +1,10 @@
 /** Phase 3, Domestic operations (F§3, F§4.3, F§8, D5, D8, B5, B6, B12). */
 import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { rulesOf } from '../scenario/rulesets.js';
 import { harborBenefit } from './briefing.js';
-import type { DomesticOrders, Game, NationId, PaymentToken } from './types.js';
-import { Ctx, fail, HARBOR_IDS, isHarbor, NATION_IDS, privateTo, PUBLIC, requireNonNegInt } from './util.js';
+import { available } from './reservations.js';
+import type { DomesticOrders, Game, Goods, NationId, PaymentToken } from './types.js';
+import { Ctx, fail, HARBOR_IDS, isHarbor, NATION_IDS, privateTo, PUBLIC, requireNonNegInt, zeroGoods } from './util.js';
 
 export const DEFAULT_PAYMENT_PRIORITY: PaymentToken[] = [
   { kind: 'HARBOR_GROUPS', harbor: 'MARAVIA' },
@@ -18,9 +20,28 @@ function grainEaten(grain: number): number {
   return Math.min(S.food.demand, grain);
 }
 
-export function maxFactories(g: Game, n: NationId): number {
+export function maxFactories(g: Game, n: NationId, bought: Partial<Goods> = {}): number {
   const nation = g.nations[n];
-  return Math.min(nation.assets.factory, Math.floor(nation.inventory.iron / S.factory.iron), Math.floor(nation.inventory.fuel / S.factory.fuel));
+  const iron = nation.inventory.iron + (bought.iron ?? 0);
+  const fuel = nation.inventory.fuel + (bought.fuel ?? 0);
+  return Math.min(nation.assets.factory, Math.floor(iron / S.factory.iron), Math.floor(fuel / S.factory.fuel));
+}
+
+/** v0.2 market orders, validated. Absent fields are zero. */
+function marketOrders(g: Game, actor: NationId, p: DomesticOrders): { buy: Goods; sellLots: { iron: number; fuel: number } } | null {
+  if (p.marketBuy === undefined && p.marketSellLots === undefined) return null;
+  const market = rulesOf(g).market;
+  if (!market) fail('NO_MARKET', 'This ruleset has no outside market');
+  const buy = zeroGoods();
+  for (const k of ['grain', 'iron', 'fuel'] as const) buy[k] = requireNonNegInt(p.marketBuy?.[k] ?? 0, `marketBuy.${k}`);
+  const sellLots = {
+    iron: requireNonNegInt(p.marketSellLots?.iron ?? 0, 'marketSellLots.iron'),
+    fuel: requireNonNegInt(p.marketSellLots?.fuel ?? 0, 'marketSellLots.fuel'),
+  };
+  const cost = buy.grain * market.buyPrice.grain + buy.iron * market.buyPrice.iron + buy.fuel * market.buyPrice.fuel;
+  const cash = available(g, actor).capital;
+  if (cost > cash) fail('MARKET_FUNDS', `Buying costs ${cost} capital; ${actor} has ${cash}`);
+  return { buy, sellLots };
 }
 
 export function submitDomesticOrders(ctx: Ctx, actor: NationId, p: DomesticOrders): void {
@@ -28,11 +49,22 @@ export function submitDomesticOrders(ctx: Ctx, actor: NationId, p: DomesticOrder
   const nation = g.nations[actor];
   const factories = requireNonNegInt(p.factoriesToRun, 'factoriesToRun');
   const pairs = requireNonNegInt(p.grainPairsToSell, 'grainPairsToSell');
-  if (factories > maxFactories(g, actor)) {
-    fail('FACTORY_INPUTS', `${actor} can run at most ${maxFactories(g, actor)} factories (needs ${S.factory.iron} iron + ${S.factory.fuel} fuel each)`);
+  const market = marketOrders(g, actor, p);
+  const bought = market?.buy ?? zeroGoods();
+  const most = maxFactories(g, actor, bought);
+  if (factories > most) {
+    fail('FACTORY_INPUTS', `${actor} can run at most ${most} factories (needs ${S.factory.iron} iron + ${S.factory.fuel} fuel each)`);
   }
-  const surplus = nation.inventory.grain - grainEaten(nation.inventory.grain);
+  const grain = nation.inventory.grain + bought.grain;
+  const surplus = grain - grainEaten(grain);
   if (pairs * S.grainMarket.grainPerSale > surplus) fail('GRAIN_SURPLUS', `Only ${Math.floor(surplus / 2)} whole pairs of surplus grain after feeding`);
+  if (market) {
+    const lot = rulesOf(g).market!.sellLot;
+    const ironLeft = nation.inventory.iron + bought.iron - factories * S.factory.iron;
+    const fuelLeft = nation.inventory.fuel + bought.fuel - factories * S.factory.fuel;
+    if (market.sellLots.iron * lot.iron > ironLeft) fail('MARKET_GOODS', `Only ${ironLeft} iron left after factories: ${Math.floor(ironLeft / lot.iron)} lots of ${lot.iron}`);
+    if (market.sellLots.fuel * lot.fuel > fuelLeft) fail('MARKET_GOODS', `Only ${fuelLeft} fuel left after factories: ${Math.floor(fuelLeft / lot.fuel)} lots of ${lot.fuel}`);
+  }
   let priority: PaymentToken[] | undefined;
   if (p.paymentPriority !== undefined) {
     const keys = p.paymentPriority.map((t) => {
@@ -45,7 +77,12 @@ export function submitDomesticOrders(ctx: Ctx, actor: NationId, p: DomesticOrder
     }
     priority = p.paymentPriority.map((t) => ({ ...t }));
   }
-  g.domesticOrders[actor] = { factoriesToRun: factories, grainPairsToSell: pairs, ...(priority ? { paymentPriority: priority } : {}) };
+  g.domesticOrders[actor] = {
+    factoriesToRun: factories,
+    grainPairsToSell: pairs,
+    ...(priority ? { paymentPriority: priority } : {}),
+    ...(market ? { marketBuy: { ...market.buy }, marketSellLots: { ...market.sellLots } } : {}),
+  };
   ctx.emit('DOMESTIC_ORDERS_SUBMITTED', privateTo(actor), { orders: structuredClone(g.domesticOrders[actor]) });
 }
 
@@ -58,6 +95,27 @@ export function closeDomestic(ctx: Ctx): void {
     const L = nation.ledger;
     const orders: DomesticOrders = g.domesticOrders[n] ?? { factoriesToRun: maxFactories(g, n), grainPairsToSell: 0 }; // B12
     const defaulted = !g.domesticOrders[n];
+    const market = rulesOf(g).market;
+
+    // v0.2: market purchases arrive first, so they can feed people and factories this round.
+    if (market) {
+      L.market = { bought: zeroGoods(), buyCost: 0, sold: zeroGoods(), saleRevenue: 0 };
+      const buy = orders.marketBuy ?? {};
+      let cost = 0;
+      for (const k of ['grain', 'iron', 'fuel'] as const) {
+        const q = buy[k] ?? 0;
+        inv[k] += q;
+        L.market.bought[k] = q;
+        cost += q * market.buyPrice[k];
+      }
+      inv.capital -= cost;
+      L.market.buyCost = cost;
+      if (cost > 0) {
+        ctx.emit('MARKET_BOUGHT', privateTo(n), { nation: n, bought: { ...L.market.bought }, cost }, [
+          { nation: n, stock: { capital: -cost, grain: L.market.bought.grain, iron: L.market.bought.iron, fuel: L.market.bought.fuel } },
+        ]);
+      }
+    }
 
     // Income first (B6). Grain eaten automatically (B5).
     const eat = grainEaten(inv.grain);
@@ -81,6 +139,22 @@ export function closeDomestic(ctx: Ctx): void {
     inv.capital += pairs * S.grainMarket.capitalPerSale;
     L.externalGrainSold = pairs * S.grainMarket.grainPerSale;
     L.grainSaleRevenue = pairs * S.grainMarket.capitalPerSale;
+
+    // v0.2: iron and fuel sold to the outside market, after factories.
+    if (market && L.market) {
+      for (const k of ['iron', 'fuel'] as const) {
+        const lots = orders.marketSellLots?.[k] ?? 0;
+        inv[k] -= lots * market.sellLot[k];
+        inv.capital += lots;
+        L.market.sold[k] = lots * market.sellLot[k];
+        L.market.saleRevenue += lots;
+      }
+      if (L.market.saleRevenue > 0) {
+        ctx.emit('MARKET_SOLD', privateTo(n), { nation: n, sold: { ...L.market.sold }, revenue: L.market.saleRevenue }, [
+          { nation: n, stock: { capital: L.market.saleRevenue, iron: -L.market.sold.iron, fuel: -L.market.sold.fuel } },
+        ]);
+      }
+    }
 
     // Commercial income from active functional exclusive concessions at neutral harbors.
     for (const h of HARBOR_IDS) {

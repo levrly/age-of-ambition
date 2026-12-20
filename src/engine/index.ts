@@ -8,3 +8,7 @@ export * from './types.js';
 export { InvariantError, RuleError } from './util.js';
 export { previewDomestic, projectFor, visibleTo } from './projection.js';
 export type { DomesticPreview, OwnNationView, Projection, PublicHarborView, PublicNationView, Viewer } from './projection.js';
+export { factoryNations, nationOutlook, producersOf } from './outlook.js';
+export type { Opportunity, Outlook, PowerParts } from './outlook.js';
+export { RULES_V0_1, RULES_V0_2, RULESETS, rulesFor, rulesOf } from '../scenario/rulesets.js';
+export type { Ruleset } from '../scenario/rulesets.js';

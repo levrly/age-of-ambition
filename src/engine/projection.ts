@@ -6,6 +6,8 @@
  */
 import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
 import { closeDomestic, submitDomesticOrders } from './domestic.js';
+import { nationOutlook, type Outlook } from './outlook.js';
+import { rulesOf } from '../scenario/rulesets.js';
 import { available, availableCapacity, reserved } from './reservations.js';
 import type {
   DomesticOrders, FinalResult, Game, GameEvent, HarborId, HarborRight, InvestmentOrders, MilitaryOrders, Nation, NationId,
@@ -54,6 +56,11 @@ export interface OwnNationView {
   harborRequests: HarborRequest[];
   orders: { domestic: DomesticOrders | null; military: MilitaryOrders | null; investment: InvestmentOrders | null };
   history: OwnRoundView[];
+  /**
+   * v0.2 only (design note 6): own provisional power, projected income, shortages and opportunities,
+   * from own data and public facts. Null under v0.1, whose N1 rule shows no exact score before the end.
+   */
+  outlook: Outlook | null;
 }
 
 export interface Projection {
@@ -161,6 +168,7 @@ export function projectFor(game: Game, viewer: Viewer): Projection {
       ledger: h.nations[viewer].ledger,
       netOperatingIncome: h.nations[viewer].netOperatingIncome,
     })),
+    outlook: rulesOf(g).playerPhases === 'three' ? nationOutlook(g, viewer) : null,
   };
   return base;
 }

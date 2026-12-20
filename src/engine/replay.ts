@@ -37,9 +37,11 @@ export interface ReplayResult {
 
 /** Replay a fixture from a fresh game. Throws if a command is accepted/rejected contrary to the fixture. */
 export function replay(fixture: Fixture): ReplayResult {
-  let game = createGame();
-  if (fixture.scenarioVersion !== game.scenarioVersion) {
-    throw new Error(`Fixture is for ${fixture.scenarioVersion}, engine runs ${game.scenarioVersion}`);
+  let game: Game;
+  try {
+    game = createGame(fixture.scenarioVersion);
+  } catch {
+    throw new Error(`Fixture is for ${fixture.scenarioVersion}, which this engine does not know`);
   }
   let applied = 0;
   const rejected: ReplayResult['rejected'] = [];

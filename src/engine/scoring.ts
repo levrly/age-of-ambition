@@ -7,7 +7,7 @@ import { HARBOR_IDS, NATION_IDS, RESOURCES } from './util.js';
 export function utilizationPoints(L: RoundLedger): number {
   let pts = L.factoriesRun * S.scoring.utilizedPointsPerFactory;
   for (const res of RESOURCES) {
-    const used = L.domesticUse[res] + L.exports[res] + (res === 'grain' ? L.externalGrainSold : 0);
+    const used = L.domesticUse[res] + L.exports[res] + (res === 'grain' ? L.externalGrainSold : 0) + (L.market?.sold[res] ?? 0);
     pts += S.scoring.utilizedPointsPerUnit * Math.min(L.production[res], used);
   }
   return Math.min(S.scoring.utilizedCap, pts);
@@ -15,7 +15,8 @@ export function utilizationPoints(L: RoundLedger): number {
 
 /** Net operating income for one round (F§9). Investments, concession payments, restoration and refunds are excluded. */
 export function netOperatingIncome(L: RoundLedger): number {
-  return L.foodRevenue + L.factoryRevenue + L.harborCommercialIncome + L.tradeNetCapital + L.grainSaleRevenue - L.upkeepPaid - L.occupationPaid;
+  const market = L.market ? L.market.saleRevenue - L.market.buyCost : 0; // v0.2 outside market
+  return L.foodRevenue + L.factoryRevenue + L.harborCommercialIncome + L.tradeNetCapital + L.grainSaleRevenue + market - L.upkeepPaid - L.occupationPaid;
 }
 
 /** Harbor points a nation earns at one harbor in the current round, evaluated at the end of resolution (F§9, B11). */

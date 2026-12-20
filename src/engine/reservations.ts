@@ -72,7 +72,11 @@ export function available(game: Game, n: NationId, opts: ReservationOptions = {}
 /** Shipping capacity `n` has committed as carrier in locked trades. */
 export function reservedCapacity(game: Game, n: NationId): number {
   let u = 0;
-  for (const t of game.trades) if (t.status === 'LOCKED' && t.carrier === n) u += t.units;
+  for (const t of game.trades) {
+    if (t.status !== 'LOCKED') continue;
+    if (t.carrier === n) u += t.units;
+    for (const c of t.carriage ?? []) if (c.nation === n) u += c.units;
+  }
   return u;
 }
 

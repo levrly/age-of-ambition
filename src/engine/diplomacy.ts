@@ -1,5 +1,6 @@
 /** Phase 2, Diplomacy, trade and concession bids (F§4.2, F§5, F§7, D1–D3, B1–B3, B14, B15). */
 import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { rulesOf } from '../scenario/rulesets.js';
 import { available, availableCapacity } from './reservations.js';
 import type { Game, GameEvent, HarborId, NationId, ProposeTradePayload, Tier, Trade } from './types.js';
 import { addInto, Ctx, fail, goodsUnits, HARBOR_IDS, isHarbor, isNation, PUBLIC, privateTo, requireNonNegInt, RESOURCES, toStock } from './util.js';
@@ -25,7 +26,8 @@ export function proposeTrade(ctx: Ctx, actor: NationId, p: ProposeTradePayload):
   const fee = requireNonNegInt(p.fee ?? 0, 'fee');
   const carrier = p.carrier ?? null;
   if (carrier !== null && !isNation(carrier)) fail('BAD_NATION', 'Unknown carrier');
-  if (units > 0 && carrier === null) fail('NO_CARRIER', 'Every shipment of goods must name one carrier (F§5)');
+  const autoShip = units > 0 && carrier === null;
+  if (autoShip && !rulesOf(g).autoShipping) fail('NO_CARRIER', 'Every shipment of goods must name one carrier (F§5)');
   const feePayer = p.feePayer ?? null;
   if (fee > 0) {
     if (carrier === null) fail('FEE_WITHOUT_CARRIER', 'A carrier fee needs a carrier');
@@ -54,6 +56,7 @@ export function proposeTrade(ctx: Ctx, actor: NationId, p: ProposeTradePayload):
     status: 'PROPOSED',
     lockedSeq: null,
   };
+  if (autoShip) t.autoShip = true;
   g.trades.push(t);
   ctx.emit('TRADE_PROPOSED', tradeVisibility(t), { trade: structuredClone(t) });
 }
@@ -85,10 +88,39 @@ export function acceptTrade(ctx: Ctx, actor: NationId, tradeId: string): void {
     const cap = availableCapacity(g, t.carrier);
     if (t.units > cap) fail('INSUFFICIENT_CAPACITY', `${t.carrier} has ${cap} uncommitted shipping capacity, needs ${t.units}`);
   }
+  if (t.autoShip) t.carriage = pickCarriage(g, t);
   t.approvals = approvals;
   t.status = 'LOCKED';
   t.lockedSeq = g.nextSeq;
   ctx.emit('TRADE_LOCKED', tradeVisibility(t), { tradeId: t.id, lockedSeq: t.lockedSeq });
+}
+
+/**
+ * v0.2 automatic shipping: the nation sending more goods carries what its free capacity allows,
+ * the other party carries the rest (ties: the proposer is the sender). Fixed when the trade locks.
+ */
+export function shippingSender(t: Trade): NationId {
+  const [a, b] = t.parties;
+  const ua = goodsUnits(t.outbound[a]!);
+  const ub = goodsUnits(t.outbound[b]!);
+  if (ua === ub) return t.proposer;
+  return ua > ub ? a : b;
+}
+
+function pickCarriage(g: Game, t: Trade): { nation: NationId; units: number }[] {
+  const sender = shippingSender(t);
+  const receiver = t.parties[0] === sender ? t.parties[1] : t.parties[0];
+  const capS = Math.max(0, availableCapacity(g, sender));
+  const capR = Math.max(0, availableCapacity(g, receiver));
+  const bySender = Math.min(t.units, capS);
+  const byReceiver = t.units - bySender;
+  if (byReceiver > capR) {
+    fail('INSUFFICIENT_CAPACITY', `${sender} and ${receiver} have ${capS + capR} free shipping between them, this trade moves ${t.units} units: name a third nation as carrier`);
+  }
+  return [
+    { nation: sender, units: bySender },
+    { nation: receiver, units: byReceiver },
+  ].filter((c) => c.units > 0);
 }
 
 export function declineTrade(ctx: Ctx, actor: NationId, tradeId: string): void {
@@ -214,12 +246,13 @@ export function closeDiplomacy(ctx: Ctx): void {
       deltas.push({ nation: t.carrier, stock: { capital: t.fee } });
     }
     if (t.carrier) g.nations[t.carrier].shipping.used += t.units;
+    for (const c of t.carriage ?? []) g.nations[c.nation].shipping.used += c.units;
     t.status = 'SETTLED';
     const headline = `${g.nations[a].name} and ${g.nations[b].name} complete a trade.`;
     ctx.emit(
       'TRADE_SETTLED',
       PUBLIC,
-      { tradeId: t.id, parties: t.parties, outbound: t.outbound, carrier: t.carrier, fee: t.fee, feePayer: t.feePayer, units: t.units },
+      { tradeId: t.id, parties: t.parties, outbound: t.outbound, carrier: t.carrier, fee: t.fee, feePayer: t.feePayer, units: t.units, ...(t.carriage ? { carriage: t.carriage } : {}) },
       deltas,
       headline,
     );

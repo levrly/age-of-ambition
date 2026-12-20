@@ -53,6 +53,15 @@ export interface RoundLedger {
   upkeepPaid: number;
   occupationPaid: number;
   excluded: { investments: number; concessionPayments: number; restoration: number; refunds: number };
+  /** v0.2 outside market (absent in v0.1 games, so their state and fingerprints are unchanged). */
+  market?: MarketLedger;
+}
+
+export interface MarketLedger {
+  bought: Goods;
+  buyCost: number;
+  sold: Goods;
+  saleRevenue: number;
 }
 
 export interface Nation {
@@ -122,6 +131,10 @@ export interface Trade {
   cancelVotes: NationId[];
   status: TradeStatus;
   lockedSeq: number | null;
+  /** v0.2: no carrier named, so shipping is picked when the trade locks (sender first, then receiver). */
+  autoShip?: boolean;
+  /** v0.2: who carries how many units, fixed when an auto-shipped trade locks. */
+  carriage?: { nation: NationId; units: number }[];
 }
 
 export interface HarborRequest {
@@ -144,6 +157,10 @@ export interface DomesticOrders {
   factoriesToRun: number;
   grainPairsToSell: number;
   paymentPriority?: PaymentToken[];
+  /** v0.2: units bought from the outside market, delivered before food and factories. */
+  marketBuy?: Partial<Goods>;
+  /** v0.2: lots of iron or fuel sold to the outside market after factories (a lot is 3 units for 1 capital). */
+  marketSellLots?: { iron?: number; fuel?: number };
 }
 
 export type GroupAssignment = 'HOLD' | 'WITHDRAW' | { attack: HarborId };
