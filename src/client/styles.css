@@ -1657,3 +1657,54 @@ input {
   border-color: var(--ink);
   background: var(--paper);
 }
+.panel.analyst > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.panel.analyst h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.analyst .learning {
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.analyst-note {
+  margin: 4px 0 8px;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+.analyst-questions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.analyst-answer {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--brass);
+  border-radius: 8px;
+}
+.analyst-answer p {
+  margin: 0 0 5px;
+}
+.analyst-answer p.sub {
+  padding-left: 14px;
+  font-size: 0.9rem;
+}
+.analyst-answer .suggestion {
+  margin-top: 8px;
+  padding: 6px 8px;
+  background: #fff6dc;
+  border-radius: 6px;
+}
+.analyst-answer .sources {
+  color: var(--ink-2);
+}

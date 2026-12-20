@@ -13,6 +13,7 @@ import { HowToPlayButton, WhatNow } from './Guide.js';
 import { StoryPanels } from './Story.js';
 import { FirstMovesPanel, FlagMoment, RewindControl } from './Solo.js';
 import { BoardMap } from './BoardMap.js';
+import { AnalystPanel } from './Analyst.js';
 import {
   ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
   RES_GLYPH, RES_LABEL, SHORT, Stepper, STOCK_KEYS, StockLine, TIER_LABEL,
@@ -161,6 +162,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
             </Panel>
           )}
           {flow && <OutlookPanel me={me} round={p.round} over={p.phase === 'FINAL'} />}
+          {solo && p.phase !== 'FINAL' && <AnalystPanel p={p} resultsStage={flow?.stage === 'RESULTS'} />}
           <News p={p} />
         </div>
         <div className="col-right">

@@ -6,6 +6,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import type { OwnNationView, Projection } from '../engine/projection.js';
+import { attackCheck, harborOptions, rightTiming } from '../engine/analyst.js';
 import type { NationId, Stock, Tier } from '../engine/types.js';
 import { MERIDIAN_STRAIT_V0_1 as S, type HarborId, type Resource } from '../scenario/meridian-strait.v0_1.js';
 import anchorUrl from './assets/anchor.svg';
@@ -305,16 +306,7 @@ export function BoardMap({
   );
 }
 
-/** Rounds a right bought this round covers, and how many of them score. */
-export function rightTiming(round: number, tier: Tier) {
-  const from = round + 1;
-  const to = round + S.tiers[tier].term;
-  const scored = (S.scoring.sustainedRounds as readonly number[]).filter((r) => r >= from && r <= to).length;
-  const rounds = from === to ? `round ${from}` : `rounds ${from} and ${to}`;
-  if (from > S.rounds) return { text: 'Would start after the game ends: scores nothing.', scored: 0 };
-  const s = scored === 2 ? 'both scored rounds: counts in full' : scored === 1 ? 'one scored round: counts half' : 'not a scored round: no points';
-  return { text: `Active ${rounds}, ${s}.`, scored };
-}
+export { rightTiming };
 
 function HarborCard({ p, me, h, send, goTo, onClose }: { p: Projection; me: OwnNationView | null; h: HarborId; send?: Send; goTo?: (t: 'harbors' | 'orders') => void; onClose: () => void }) {
   const hb = p.harbors[h];
@@ -323,11 +315,9 @@ function HarborCard({ p, me, h, send, goTo, onClose }: { p: Projection; me: OwnN
   const occ = hb.control === 'NEUTRAL' ? null : hb.control;
   const live = hb.rights.filter((r) => r.status === 'ACTIVE' || r.status === 'SCHEDULED');
   const diplomacy = p.phase === 'DIPLOMACY';
-  const slotOpen = !hb.rights.some((r) => S.tiers[r.tier].exclusive && (r.status === 'ACTIVE' || r.status === 'SCHEDULED') && r.endRound > p.round);
-  const inForce = (t: Tier) => live.find((r) => r.holder === me?.id && r.endRound >= p.round + 1 && S.tiers[r.tier].rank >= S.tiers[t].rank);
-  const standing = me?.harborRequests.find((q) => q.status === 'STANDING' && q.harbor === h && q.round === p.round);
-  // A new request replaces the standing one here (rule B15), so its reserved capital counts as free for the new one.
-  const cap = (me?.available.capital ?? 0) + (standing?.amount ?? 0);
+  // The same options, reasons and timing the World Analyst gives (src/engine/analyst.ts).
+  const { options, standing, capital: cap } = harborOptions(p, h);
+  const opt = (t: Tier) => options.find((o) => o.tier === t)!;
   const verb = standing ? 'Replace request' : 'Request';
   const status = [occ ? `Held by ${SHORT[occ]}` : 'Neutral', hb.condition === 'DISRUPTED' ? 'damaged' : null, ...live.map((r) => `${SHORT[r.holder]} ${r.tier.toLowerCase()} to round ${r.endRound}`)].filter(Boolean).join(' · ');
 
@@ -342,25 +332,12 @@ function HarborCard({ p, me, h, send, goTo, onClose }: { p: Projection; me: OwnN
     setMsg(r.accepted ? { ok: true, text: 'Request withdrawn.' } : { ok: false, text: r.message ?? 'Refused' });
   };
 
-  const why = (tier: Tier, price: number): string | null => {
-    if (!me) return 'Only players can request rights.';
-    if (!diplomacy) return 'Rights are requested during Negotiate.';
-    if (occ) return 'No new agreements while the harbor is occupied.';
-    const held = inForce(tier);
-    if (held) return `You already hold ${held.tier.toLowerCase()} here through round ${held.endRound}.`;
-    if (S.tiers[tier].exclusive && !slotOpen) return 'The concession is taken and not expiring.';
-    if (cap < price) return `Needs ${price} free capital; you have ${cap}.`;
-    if (standing && standing.tier === tier && (!S.tiers[tier].exclusive || standing.amount === price)) return 'This is your current request.';
-    return null;
-  };
-  const defense = occ ? p.nations[occ].groups[h] * S.military.strengthPerGroup : S.neutralDefense;
-  const needGroups = Math.floor(defense / S.military.strengthPerGroup) + 1;
-  const homeGroups = me ? me.groups.filter((g) => g.location === 'HOME').length : 0;
+  const atk = attackCheck(p, h);
 
   const rows: { title: string; cost: string; when: string; block: string | null; action: ReactElement | null }[] = [];
   for (const tier of ['ORDINARY', 'SECURED'] as const) {
     const price = S.tiers[tier].price!;
-    const block = why(tier, price);
+    const block = opt(tier).block;
     rows.push({
       title: `${tier === 'ORDINARY' ? 'Ordinary' : 'Secured'} access`,
       cost: `${price} capital`,
@@ -371,7 +348,9 @@ function HarborCard({ p, me, h, send, goTo, onClose }: { p: Projection; me: OwnN
   }
   const minBid = S.tiers.PREFERENTIAL.minBid!;
   const bidTier: Tier = bid >= S.tiers.PRIMARY.minBid! ? 'PRIMARY' : 'PREFERENTIAL';
-  const bidBlock = why(bidTier, bid);
+  const bidBlock =
+    opt(bidTier).block ??
+    (cap < bid ? `Needs ${bid} free capital; you have ${cap}.` : standing && standing.tier === bidTier && standing.amount === bid ? 'This is your current request.' : null);
   rows.push({
     title: `Concession bid: ${bidTier.toLowerCase()}`,
     cost: `Your bid: ${bid} capital (preferential from ${minBid}, primary from ${S.tiers.PRIMARY.minBid})`,
@@ -386,19 +365,11 @@ function HarborCard({ p, me, h, send, goTo, onClose }: { p: Projection; me: OwnN
         </span>
       ) : null,
   });
-  const atkBlock = !me
-    ? 'Only players can attack.'
-    : occ === me.id
-      ? 'You hold this harbor.'
-      : homeGroups < needGroups
-        ? `Needs ${needGroups} task groups at home (you have ${homeGroups}).`
-        : me.available.fuel < needGroups * S.military.fuelPerAttackingGroup
-          ? `Needs ${needGroups * S.military.fuelPerAttackingGroup} fuel (you have ${me.available.fuel}).`
-          : null;
+  const atkBlock = atk.block;
   rows.push({
-    title: `Attack with ${needGroups} task group${needGroups > 1 ? 's' : ''}`,
-    cost: `${needGroups * S.military.fuelPerAttackingGroup} fuel, then ${S.military.foreignUpkeep} capital upkeep a group each round abroad`,
-    when: `Defence here is ${defense}; you need more than that. Planned in the Orders phase, resolved at the end of the round.`,
+    title: `Attack with ${atk.groupsNeeded} task group${atk.groupsNeeded > 1 ? 's' : ''}`,
+    cost: `${atk.fuelNeeded} fuel, then ${S.military.foreignUpkeep} capital upkeep a group each round abroad`,
+    when: `Defence here is ${atk.defense}; you need more than that. Planned in the Orders phase, resolved at the end of the round.`,
     block: atkBlock,
     action: !atkBlock && goTo ? <button className="btn ghost small" onClick={() => goTo('orders')}>Plan in Orders</button> : null,
   });

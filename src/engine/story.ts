@@ -54,7 +54,8 @@ function pairKey(a: NationId, b: NationId): [NationId, NationId] {
   return NATION_IDS.indexOf(a) < NATION_IDS.indexOf(b) ? [a, b] : [b, a];
 }
 
-function moment(e: GameEvent): string | null {
+/** One public event as a sentence of the story, or null for events the story doesn't tell. */
+export function momentText(e: GameEvent): string | null {
   const d = e.data;
   switch (e.type) {
     case 'TRADE_SETTLED': {
@@ -88,7 +89,7 @@ export function buildStory(g: Game): GameStory {
     return { round: h.round, income, standings: h.standings ?? null, moments: [] };
   });
   for (const e of g.events) {
-    const text = moment(e);
+    const text = momentText(e);
     const r = rounds.find((x) => x.round === e.round);
     if (text && r) r.moments.push(text);
   }

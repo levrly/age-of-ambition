@@ -93,8 +93,9 @@ Group games: later, after you've tried it in solo. Each seat would get its own p
 
 ## 5. Decisions (December 20, 2026)
 
-- **A1. Recommend moves, or only explain?** Not answered yet; I'm using my recommendation until you say otherwise: it
-  explains and compares options with exact numbers, and recommends only when you ask ("what would you do?").
+- **A1. Recommend moves, or only explain?** Decided: a **Learning mode** switch on the Analyst panel (on by default,
+  remembered in the browser). On: each answer may add one suggested move with its reasoning. Off: facts and exact
+  numbers only. Suggestions use the same information as the facts, never anything hidden.
 - **A2. Model and cost:** runs on your Claude Code subscription, not the paid API. Scripted answers first, Haiku for
   your own questions, Opus only for reviews. No API key and no per-question charges. Model use counts against your
   Claude Code plan's usage limits; Haiku questions are small, and one Opus review per game is the largest use.
@@ -125,7 +126,7 @@ Group games: later, after you've tried it in solo. Each seat would get its own p
   test set.
 - **Leaking hidden information.** Mitigations: the fact sheet holds only your seat's view; no tools or file access; the identical-output test; refusal
   tests.
-- **It plays the game for you.** Mitigation: A1 (explain by default, recommend only when asked).
+- **It plays the game for you.** Mitigation: A1 (Learning mode can be switched off for facts only).
 - **Using up your Claude Code limits.** Mitigations: scripted answers first, Haiku for questions, one Opus review
   per game; the log shows how many model calls each game made.
 - **Opus reviews see only the log**, which holds your seat's fact sheets, so they cannot leak hidden information
