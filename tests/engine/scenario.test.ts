@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createGame } from '../../src/engine/engine.js';
 import { MERIDIAN_STRAIT_V0_1 as S } from '../../src/scenario/meridian-strait.v0_1.js';
+import { OBJECTIVES_V0_1 } from '../../src/scenario/meridian-strait.v0_1.objectives.js';
 import { stock } from './helpers.js';
 
 describe('G1 Scenario setup', () => {
@@ -62,7 +63,7 @@ describe('G1 Scenario setup', () => {
       expect(nation.groups).toHaveLength(1);
       expect(nation.groups[0]!.location).toBe('HOME');
       expect(nation.shipping.capacity).toBe(S.nations[n].shipping);
-      expect(nation.objective).toBe(S.nations[n].objective);
+      expect(nation.objective).toBe(OBJECTIVES_V0_1[n]);
     }
     expect(g.nations.IRON.canBuild).toEqual({ mine: true, well: false });
     expect(g.nations.CONTINENTAL.canBuild).toEqual({ mine: true, well: false });

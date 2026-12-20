@@ -10,9 +10,13 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/client",
     "replay": "tsx scripts/replay.ts",
-    "fixtures": "tsx scripts/build-fixtures.ts"
+    "fixtures": "tsx scripts/build-fixtures.ts",
+    "build:client": "vite build",
+    "room": "vite build && tsx scripts/room.ts",
+    "room:lan": "vite build && tsx scripts/room.ts --lan",
+    "dev:client": "vite"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

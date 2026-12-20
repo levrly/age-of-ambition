@@ -1,0 +1,1031 @@
+/** A player's private seat: own nation panel and phase actions. Shows only what the server sent this seat. */
+import { useEffect, useMemo, useState } from 'react';
+import type { DomesticPreview, OwnNationView, Projection } from '../engine/projection.js';
+import type { BuildKind, DomesticOrders, GameEvent, GroupAssignment, HarborId, NationId, PaymentToken, Stock, Tier, Trade } from '../engine/types.js';
+import type { RoomView } from '../server/protocol.js';
+import { BUILD_KINDS, MERIDIAN_STRAIT_V0_1 as S, TIERS } from '../scenario/meridian-strait.v0_1.js';
+import { api, type CommandOutcome, type Session } from './api.js';
+import { Board } from './Board.js';
+import {
+  ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
+  RES_GLYPH, RES_LABEL, SHORT, Stepper, STOCK_KEYS, StockLine, TIER_LABEL,
+} from './ui.js';
+
+type Send = (type: Parameters<ReturnType<typeof import('./api.js').useRoom>['send']>[0], payload?: unknown) => Promise<CommandOutcome>;
+type Tab = 'nation' | 'trade' | 'harbors' | 'domestic' | 'orders' | 'final';
+
+const ZERO: Stock = { capital: 0, grain: 0, iron: 0, fuel: 0 };
+const TAB_FOR_PHASE: Record<string, Tab> = { BRIEFING: 'nation', DIPLOMACY: 'trade', DOMESTIC: 'domestic', ORDERS: 'orders', RESOLUTION: 'nation', FINAL: 'final' };
+
+function useOutcome() {
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const show = (r: CommandOutcome, okText: string) => setMsg(r.accepted ? { kind: 'ok', text: okText } : { kind: 'err', text: r.message ?? r.code ?? 'Rejected' });
+  return { msg, show, clear: () => setMsg(null) };
+}
+
+export function SeatView({ session, view, send, serverNow, offline, onLeave }: { session: Extract<Session, { kind: 'seat' }>; view: RoomView; send: Send; serverNow: () => number; offline: boolean; onLeave: () => void }) {
+  const p = view.projection;
+  const me = p.me!;
+  const [tab, setTab] = useState<Tab>(TAB_FOR_PHASE[p.phase] ?? 'nation');
+  useEffect(() => setTab(TAB_FOR_PHASE[p.phase] ?? 'nation'), [p.phase, p.round]);
+  const [showCode, setShowCode] = useState(false);
+
+  const tabs: [Tab, string, boolean][] = [
+    ['nation', 'Nation', true],
+    ['trade', 'Trade', true],
+    ['harbors', 'Harbors', true],
+    ['domestic', 'Domestic', true],
+    ['orders', 'Orders', true],
+    ['final', 'Final scores', p.phase === 'FINAL'],
+  ];
+  const active = (t: Tab) => (t === 'trade' || t === 'harbors' ? p.phase === 'DIPLOMACY' : t === 'domestic' ? p.phase === 'DOMESTIC' : t === 'orders' ? p.phase === 'ORDERS' : false);
+
+  return (
+    <div className="app seat" style={{ ['--me' as string]: COLOR[me.id] }}>
+      <header className="topbar">
+        <div className="brand">
+          <span className="crest" />
+          <div>
+            <h1>{me.name}</h1>
+            <small>Meridian Strait · private seat</small>
+          </div>
+        </div>
+        <PhaseTrack round={p.round} phase={p.phase} />
+        <ClockFace clock={view.clock} serverNow={serverNow} />
+        <div className="seatmeta">
+          <button className="btn ghost small" onClick={() => setShowCode((s) => !s)}>
+            {showCode ? session.rejoinCode : 'Rejoin code'}
+          </button>
+          <button
+            className="btn ghost small"
+            onClick={() => {
+              if (confirm('Leave this seat on this tab? You can come back with your rejoin code.')) onLeave();
+            }}
+          >
+            Leave
+          </button>
+        </div>
+      </header>
+      {view.paused && <div className="banner warn">The facilitator has paused the game. Actions are on hold.</div>}
+      {offline && <div className="banner err">Connection lost. Retrying…</div>}
+      <div className="phase-banner">
+        <b>{PHASE_LABEL[p.phase]}</b> — {phaseHint(p)}
+      </div>
+
+      <main className="layout">
+        <div className="col-left">
+          <Panel title="The board">
+            <Board p={p} me={me.id} />
+          </Panel>
+          <News p={p} />
+        </div>
+        <div className="col-right">
+          <nav className="tabs">
+            {tabs
+              .filter(([, , show]) => show)
+              .map(([t, label]) => (
+                <button key={t} className={`${tab === t ? 'on' : ''} ${active(t) ? 'live' : ''}`} onClick={() => setTab(t)}>
+                  {label}
+                  {active(t) && <i className="dot" />}
+                </button>
+              ))}
+          </nav>
+          {tab === 'nation' && <NationTab p={p} me={me} />}
+          {tab === 'trade' && <TradeTab p={p} me={me} send={send} />}
+          {tab === 'harbors' && <HarborsTab p={p} me={me} send={send} />}
+          {tab === 'domestic' && <DomesticTab p={p} me={me} send={send} token={session.token} />}
+          {tab === 'orders' && <OrdersTab p={p} me={me} send={send} />}
+          {tab === 'final' && p.final && <FinalTab p={p} me={me.id} />}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function phaseHint(p: Projection): string {
+  switch (p.phase) {
+    case 'BRIEFING':
+      return 'production is in and capacity is reset. Read the news; the facilitator opens diplomacy.';
+    case 'DIPLOMACY':
+      return 'propose and lock trades, and bid for harbor agreements. Locked trades settle when the phase closes.';
+    case 'DOMESTIC':
+      return 'choose factories and grain sales. Upkeep is paid in your payment order when the phase closes.';
+    case 'ORDERS':
+      return 'send task groups and order builds. Fuel and costs are paid when the phase closes.';
+    case 'RESOLUTION':
+      return 'contests, restorations and reversions are resolved. Round record written.';
+    case 'FINAL':
+      return 'the campaign is over. National Power and objectives are revealed.';
+  }
+}
+
+// ---------------- Nation ----------------
+
+function NationTab({ p, me }: { p: Projection; me: OwnNationView }) {
+  const r = p.round;
+  const abroad = me.groups.filter((g) => g.location !== 'HOME').length;
+  const home = me.groups.length - abroad;
+  const occupied = HARBORS.filter((h) => p.harbors[h].control === me.id);
+  const upkeep = home * S.military.homeUpkeep + abroad * S.military.foreignUpkeep + occupied.length * S.occupation.upkeep;
+  const factoriesNow = Math.min(me.assets.factory, me.inventory.iron, me.inventory.fuel);
+  const commerce = HARBORS.reduce((sum, h) => {
+    const hb = p.harbors[h];
+    if (hb.condition !== 'FUNCTIONAL') return sum;
+    if (hb.control === me.id) return sum + S.occupation.restored.commerce;
+    if (hb.control !== 'NEUTRAL') return sum;
+    const best = hb.rights.filter((x) => x.holder === me.id && x.status === 'ACTIVE').reduce((m, x) => Math.max(m, S.tiers[x.tier].commerce), 0);
+    return sum + best;
+  }, 0);
+  const pending = me.pendingAssets;
+  return (
+    <div className="stack">
+      <Panel title="Stores" aside={<small className="muted">free = held − committed</small>}>
+        <table className="grid">
+          <thead>
+            <tr>
+              <th />
+              <th>Held</th>
+              <th>Committed</th>
+              <th>Free</th>
+            </tr>
+          </thead>
+          <tbody>
+            {STOCK_KEYS.map((k) => (
+              <tr key={k}>
+                <th className={`res-${k}`}>
+                  {RES_GLYPH[k]} {RES_LABEL[k]}
+                </th>
+                <td>{me.inventory[k]}</td>
+                <td className="muted">{me.reserved[k] || '–'}</td>
+                <td>
+                  <b>{me.available[k]}</b>
+                </td>
+              </tr>
+            ))}
+            <tr>
+              <th>⛴ Shipping</th>
+              <td>{me.shipping.capacity}</td>
+              <td className="muted">{me.shipping.capacity - me.shipping.available || '–'}</td>
+              <td>
+                <b>{me.shipping.available}</b>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </Panel>
+
+      <Panel title="This round's outlook" aside={<small className="muted">estimates from current stores</small>}>
+        <ul className="facts">
+          <li>
+            Food: eat {Math.min(2, me.inventory.grain)} grain → <b>+{Math.min(2, me.inventory.grain)}</b> capital
+          </li>
+          <li>
+            Factories: inputs for <b>{factoriesNow}</b> of {me.assets.factory} → up to <b>+{factoriesNow * S.factory.capital}</b> capital
+          </li>
+          {commerce > 0 && (
+            <li>
+              Harbor commerce: <b>+{commerce}</b> capital
+            </li>
+          )}
+          <li>
+            Upkeep due in Domestic: <b>−{upkeep}</b> capital ({home} at home × 1{abroad ? `, ${abroad} abroad × 2` : ''}
+            {occupied.length ? `, occupation ${occupied.map(harborName).join(', ')} × 2` : ''})
+          </li>
+          {pending.length > 0 && <li>Building: {pending.map((a) => `${a.kind} (active round ${a.activatesRound})`).join(', ')}</li>}
+          {r === S.rounds && <li className="warn">Final round: anything built now never activates.</li>}
+        </ul>
+      </Panel>
+
+      <Panel title="Assets">
+        <div className="assets">
+          {(['farm', 'mine', 'well', 'factory', 'merchant'] as const).map((k) => (
+            <div key={k} className="asset">
+              <b>{me.assets[k]}</b>
+              <span>{k === 'well' ? 'oil wells' : `${k}s`}</span>
+            </div>
+          ))}
+        </div>
+        <table className="grid compact">
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Location</th>
+              <th>Status this round</th>
+            </tr>
+          </thead>
+          <tbody>
+            {me.groups.map((g) => (
+              <tr key={g.id}>
+                <td>{g.id}</td>
+                <td>{g.location === 'HOME' ? 'Home' : harborName(g.location)}</td>
+                <td>{g.upkeepPaidRound === r ? <span className="ok">active (upkeep paid)</span> : PHASE_ORDER_AFTER_DOMESTIC.includes(p.phase) ? <span className="err">inactive (unpaid)</span> : <span className="muted">upkeep due in Domestic</span>}</td>
+              </tr>
+            ))}
+            {me.groups.length === 0 && (
+              <tr>
+                <td colSpan={3} className="muted">
+                  No task groups.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Panel>
+
+      <Panel title="Private national objective" aside={<small className="muted">hidden from others until the end; not scored</small>}>
+        <p className="objective">{me.objective}</p>
+      </Panel>
+
+      {me.history.length > 0 && (
+        <Panel title="Your round records">
+          <table className="grid compact">
+            <thead>
+              <tr>
+                <th>Round</th>
+                <th>End stores</th>
+                <th>Net operating income</th>
+              </tr>
+            </thead>
+            <tbody>
+              {me.history.map((h) => (
+                <tr key={h.round}>
+                  <td>{h.round}</td>
+                  <td>
+                    <StockLine s={h.endStock} />
+                  </td>
+                  <td>{h.netOperatingIncome >= 0 ? `+${h.netOperatingIncome}` : h.netOperatingIncome}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      )}
+    </div>
+  );
+}
+const PHASE_ORDER_AFTER_DOMESTIC = ['ORDERS', 'RESOLUTION', 'FINAL'];
+
+// ---------------- Trade ----------------
+
+function TradeCard({ t, me, send, live }: { t: Trade; me: NationId; send: Send; live: boolean }) {
+  const { msg, show } = useOutcome();
+  const [a, b] = t.parties;
+  const approved = t.approvals.includes(me);
+  return (
+    <div className={`trade status-${t.status}`}>
+      <div className="trade-head">
+        <code>{t.id}</code>
+        <span className={`tag ${t.status}`}>{t.status.toLowerCase()}</span>
+        <span className="muted">proposed by {SHORT[t.proposer]}</span>
+      </div>
+      <div className="trade-body">
+        <div>
+          <NationChip n={a} short /> sends <StockLine s={t.outbound[a] ?? ZERO} hideZero />
+        </div>
+        <div>
+          <NationChip n={b} short /> sends <StockLine s={t.outbound[b] ?? ZERO} hideZero />
+        </div>
+        <div className="muted">
+          {t.carrier ? (
+            <>
+              Carried by {SHORT[t.carrier]} ({t.units} unit{t.units === 1 ? '' : 's'} of capacity)
+              {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${SHORT[t.feePayer]}`}
+            </>
+          ) : (
+            'Capital only; no shipping needed'
+          )}
+        </div>
+        <div className="approvals">
+          {t.requiredApprovers.map((n) => (
+            <span key={n} className={t.approvals.includes(n) ? 'yes' : 'no'}>
+              {t.approvals.includes(n) ? '✓' : '…'} {SHORT[n]}
+            </span>
+          ))}
+          {t.status === 'LOCKED' && t.cancelVotes.length > 0 && <span className="muted"> · cancel votes: {t.cancelVotes.map((n) => SHORT[n]).join(', ')}</span>}
+        </div>
+      </div>
+      {live && (
+        <div className="trade-actions">
+          {t.status === 'PROPOSED' && !approved && (
+            <>
+              <ActionButton onClick={async () => show(await send('ACCEPT_TRADE', { tradeId: t.id }), 'Accepted')}>{t.carrier === me && !t.parties.includes(me) ? 'Agree to carry' : 'Accept'}</ActionButton>
+              <ActionButton kind="ghost" onClick={async () => show(await send('DECLINE_TRADE', { tradeId: t.id }), 'Declined')}>
+                Decline
+              </ActionButton>
+            </>
+          )}
+          {t.status === 'PROPOSED' && t.proposer === me && (
+            <ActionButton kind="ghost" onClick={async () => show(await send('WITHDRAW_TRADE_PROPOSAL', { tradeId: t.id }), 'Withdrawn')}>
+              Withdraw
+            </ActionButton>
+          )}
+          {t.status === 'LOCKED' && !t.cancelVotes.includes(me) && (
+            <ActionButton kind="ghost" onClick={async () => show(await send('VOTE_CANCEL_TRADE', { tradeId: t.id }), 'Cancel vote recorded')}>
+              Vote to cancel
+            </ActionButton>
+          )}
+          {t.status === 'LOCKED' && <small className="muted">Locked: settles at phase close. Cancelling needs every party{t.carrier && !t.parties.includes(t.carrier) ? ' and the carrier' : ''}.</small>}
+        </div>
+      )}
+      {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+    </div>
+  );
+}
+
+function StockEditor({ value, onChange, max, label }: { value: Stock; onChange: (s: Stock) => void; max?: Stock; label: string }) {
+  return (
+    <div className="stock-editor">
+      <h4>{label}</h4>
+      {STOCK_KEYS.map((k) => (
+        <label key={k} className="row">
+          <span className={`res-${k}`}>
+            {RES_GLYPH[k]} {RES_LABEL[k]}
+          </span>
+          <Stepper value={value[k]} max={max?.[k]} label={`${label} ${k}`} onChange={(v) => onChange({ ...value, [k]: v })} />
+          {max && <small className="muted">of {max[k]} free</small>}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function TradeTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Send }) {
+  const live = p.phase === 'DIPLOMACY';
+  const others = NATIONS.filter((n) => n !== me.id);
+  const [cp, setCp] = useState<NationId>(others[0]!);
+  const [give, setGive] = useState<Stock>(ZERO);
+  const [receive, setReceive] = useState<Stock>(ZERO);
+  const [carrier, setCarrier] = useState<NationId | ''>('');
+  const [fee, setFee] = useState(0);
+  const [feePayer, setFeePayer] = useState<NationId>(me.id);
+  const { msg, show, clear } = useOutcome();
+  const units = give.grain + give.iron + give.fuel + receive.grain + receive.iron + receive.fuel;
+  const empty = units === 0 && give.capital === 0 && receive.capital === 0;
+  const third = carrier && carrier !== me.id && carrier !== cp;
+  const problems: string[] = [];
+  if (units > 0 && !carrier) problems.push('Goods must have one carrier.');
+  if (carrier === me.id && units > me.shipping.available) problems.push(`You have ${me.shipping.available} free shipping capacity; this needs ${units}.`);
+  if (fee > 0 && !carrier) problems.push('A fee needs a carrier.');
+  if (fee > 0 && feePayer === carrier) problems.push('The carrier cannot pay its own fee.');
+  const myFee = fee > 0 && feePayer === me.id ? fee : 0;
+  if (give.capital + myFee > me.available.capital) problems.push('Not enough free capital for this trade and fee.');
+
+  const roundTrades = me.trades.filter((t) => t.round === p.round);
+  const waitingMe = roundTrades.filter((t) => t.status === 'PROPOSED' && !t.approvals.includes(me.id));
+  const waitingOthers = roundTrades.filter((t) => t.status === 'PROPOSED' && t.approvals.includes(me.id));
+  const locked = roundTrades.filter((t) => t.status === 'LOCKED');
+  const closed = roundTrades.filter((t) => !['PROPOSED', 'LOCKED'].includes(t.status));
+
+  return (
+    <div className="stack">
+      {!live && <Notice kind="info">Trades are proposed and locked during Diplomacy. Showing this round's trades.</Notice>}
+      {waitingMe.length > 0 && (
+        <Panel title={`Waiting for you (${waitingMe.length})`} className="attention">
+          {waitingMe.map((t) => (
+            <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} />
+          ))}
+        </Panel>
+      )}
+      {live && (
+        <Panel title="Propose a trade">
+          <div className="form-row">
+            <label>
+              With
+              <select value={cp} onChange={(e) => setCp(e.target.value as NationId)}>
+                {others.map((n) => (
+                  <option key={n} value={n}>
+                    {nationName(n)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="two">
+            <StockEditor label="You send" value={give} onChange={setGive} max={me.available} />
+            <StockEditor label={`${SHORT[cp]} sends`} value={receive} onChange={setReceive} />
+          </div>
+          <div className="form-row">
+            <label>
+              Carrier
+              <select value={carrier} onChange={(e) => setCarrier(e.target.value as NationId | '')}>
+                <option value="">{units > 0 ? '— choose —' : 'none (capital only)'}</option>
+                {NATIONS.map((n) => (
+                  <option key={n} value={n}>
+                    {n === me.id ? `You (${me.shipping.available} free)` : n === cp ? `${SHORT[n]} (counterparty)` : `${SHORT[n]} (third party, must agree)`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Carrier fee
+              <Stepper value={fee} onChange={setFee} label="fee" disabled={!carrier} />
+            </label>
+            {fee > 0 && (
+              <label>
+                Paid by
+                <select value={feePayer} onChange={(e) => setFeePayer(e.target.value as NationId)}>
+                  <option value={me.id}>You</option>
+                  <option value={cp}>{SHORT[cp]}</option>
+                </select>
+              </label>
+            )}
+          </div>
+          <p className="muted small">
+            Uses {units} unit{units === 1 ? '' : 's'} of the carrier's capacity. Nothing is reserved until every party{third ? ' and the carrier' : ''} accepts; then it locks and settles when diplomacy closes. Incoming goods can't be pledged
+            this phase.
+          </p>
+          {problems.map((x) => (
+            <Notice key={x} kind="warn">
+              {x}
+            </Notice>
+          ))}
+          <ActionButton
+            disabled={empty || problems.length > 0}
+            onClick={async () => {
+              clear();
+              const r = await send('PROPOSE_TRADE', { counterparty: cp, give, receive, carrier: carrier || null, fee, feePayer: fee > 0 ? feePayer : null });
+              show(r, 'Proposal sent');
+              if (r.accepted) {
+                setGive(ZERO);
+                setReceive(ZERO);
+                setFee(0);
+              }
+            }}
+          >
+            Propose trade
+          </ActionButton>
+          {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+        </Panel>
+      )}
+      {locked.length > 0 && (
+        <Panel title="Locked: settle at phase close">
+          {locked.map((t) => (
+            <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} />
+          ))}
+        </Panel>
+      )}
+      {waitingOthers.length > 0 && (
+        <Panel title="Waiting for others">
+          {waitingOthers.map((t) => (
+            <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} />
+          ))}
+        </Panel>
+      )}
+      {closed.length > 0 && (
+        <Panel title="Finished this round">
+          {closed.map((t) => (
+            <TradeCard key={t.id} t={t} me={me.id} send={send} live={false} />
+          ))}
+        </Panel>
+      )}
+    </div>
+  );
+}
+
+// ---------------- Harbors ----------------
+
+function HarborCard({ h, p, me, send }: { h: HarborId; p: Projection; me: OwnNationView; send: Send }) {
+  const hb = p.harbors[h];
+  const live = p.phase === 'DIPLOMACY';
+  const neutral = hb.control === 'NEUTRAL';
+  const slotOpen = !hb.rights.some((r) => S.tiers[r.tier].exclusive && (r.status === 'ACTIVE' || r.status === 'SCHEDULED') && r.endRound >= p.round + 1);
+  const standing = me.harborRequests.find((q) => q.harbor === h && q.status === 'STANDING' && q.round === p.round);
+  const decided = me.harborRequests.filter((q) => q.harbor === h && ['GRANTED', 'WON', 'LOST'].includes(q.status));
+  const [tier, setTier] = useState<Tier>('ORDINARY');
+  const terms = S.tiers[tier];
+  const [amount, setAmount] = useState<number>(terms.price ?? terms.minBid ?? 0);
+  useEffect(() => setAmount(S.tiers[tier].price ?? S.tiers[tier].minBid ?? 0), [tier]);
+  const { msg, show } = useOutcome();
+  const free = me.available.capital + (standing?.amount ?? 0);
+  const live_rights = hb.rights.filter((r) => r.status === 'ACTIVE' || r.status === 'SCHEDULED');
+  return (
+    <Panel title={harborName(h)} aside={<span className="muted">{neutral ? 'Neutral' : `Held by ${SHORT[hb.control as NationId]}`} · {hb.condition === 'DISRUPTED' ? 'Disrupted' : 'Functional'}</span>}>
+      {live_rights.length > 0 ? (
+        <ul className="facts">
+          {live_rights.map((r) => (
+            <li key={`${r.holder}${r.tier}${r.startRound}`}>
+              <NationChip n={r.holder} short /> {TIER_LABEL[r.tier]} · rounds {r.startRound}–{r.endRound} {r.status === 'SCHEDULED' ? '(starts next round)' : ''}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">No agreements in force.</p>
+      )}
+      <table className="grid compact tiers">
+        <thead>
+          <tr>
+            <th>Agreement</th>
+            <th>Cost</th>
+            <th>Rounds</th>
+            <th>Capacity</th>
+            <th>Commerce</th>
+            <th>Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {TIERS.map((t) => {
+            const x = S.tiers[t];
+            return (
+              <tr key={t} className={t === tier ? 'sel' : ''} onClick={() => setTier(t)}>
+                <td>{TIER_LABEL[t]}</td>
+                <td>{x.price !== null ? `${x.price} fixed` : `bid ≥ ${x.minBid}`}</td>
+                <td>
+                  {p.round + 1}–{p.round + x.term}
+                </td>
+                <td>+{x.capacity}</td>
+                <td>{x.commerce ? `+${x.commerce}/rd` : '–'}</td>
+                <td>{x.score}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="muted small">Capacity and commerce apply while the harbor stays neutral and functional. Score counts your best tier there, averaged over rounds 4 and 5. Only your highest tier at a harbor counts.</p>
+      {standing && (
+        <div className="standing-req">
+          Your standing {S.tiers[standing.tier].exclusive ? 'bid' : 'request'}: <b>{TIER_LABEL[standing.tier]}</b> for <b>{standing.amount}</b> capital (reserved).
+          {live && (
+            <ActionButton kind="ghost" onClick={async () => show(await send('WITHDRAW_HARBOR_REQUEST', { harbor: h }), 'Withdrawn; capital released')}>
+              Withdraw
+            </ActionButton>
+          )}
+        </div>
+      )}
+      {decided.map((q) => (
+        <div key={q.id} className="muted small">
+          Round {q.round}: {TIER_LABEL[q.tier]} for {q.amount} — {q.status === 'LOST' ? 'outbid, nothing paid' : q.status === 'WON' ? 'won' : 'granted'}
+        </div>
+      ))}
+      {live &&
+        (neutral ? (
+          <div className="form-row">
+            <label>
+              {TIER_LABEL[tier]}
+              {terms.exclusive ? <Stepper value={amount} min={terms.minBid!} max={Math.max(terms.minBid!, free)} onChange={setAmount} label="bid" /> : <b className="fixed">{terms.price}</b>}
+            </label>
+            {terms.exclusive && !slotOpen && <Notice kind="warn">The exclusive slot is taken beyond this round.</Notice>}
+            <ActionButton
+              disabled={amount > free}
+              onClick={async () => show(await send('SUBMIT_HARBOR_REQUEST', { harbor: h, tier, amount }), standing ? 'Replaced your earlier request' : terms.exclusive ? 'Bid locked' : 'Request locked')}
+            >
+              {terms.exclusive ? `Bid ${amount}` : `Request for ${terms.price}`}
+            </ActionButton>
+            <small className="muted">{free} capital free</small>
+          </div>
+        ) : (
+          <Notice kind="info">No new agreements while the harbor is occupied.</Notice>
+        ))}
+      {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+    </Panel>
+  );
+}
+
+function HarborsTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Send }) {
+  return (
+    <div className="stack">
+      {p.phase !== 'DIPLOMACY' && <Notice kind="info">Harbor requests and bids are made during Diplomacy.</Notice>}
+      {p.phase === 'DIPLOMACY' && <Notice kind="info">Exclusive slots go to the highest bid at phase close (earlier lock wins a tie). Losing bids pay nothing. A new request at the same harbor replaces your earlier one.</Notice>}
+      {HARBORS.map((h) => (
+        <HarborCard key={h} h={h} p={p} me={me} send={send} />
+      ))}
+    </div>
+  );
+}
+
+// ---------------- Domestic ----------------
+
+const tokenKey = (t: PaymentToken) => (t.kind === 'HOME_GROUPS' ? 'HOME_GROUPS' : `${t.kind}:${t.harbor}`);
+const DEFAULT_PRIORITY: PaymentToken[] = [
+  { kind: 'HARBOR_GROUPS', harbor: 'MARAVIA' },
+  { kind: 'HARBOR_GROUPS', harbor: 'ESTORIA' },
+  { kind: 'OCCUPATION', harbor: 'MARAVIA' },
+  { kind: 'OCCUPATION', harbor: 'ESTORIA' },
+  { kind: 'HOME_GROUPS' },
+];
+function tokenLabel(t: PaymentToken) {
+  if (t.kind === 'HOME_GROUPS') return 'Groups at home (1 each)';
+  if (t.kind === 'HARBOR_GROUPS') return `Groups at ${harborName(t.harbor)} (2 each)`;
+  return `Occupation fee, ${harborName(t.harbor)} (2)`;
+}
+
+function DomesticTab({ p, me, send, token }: { p: Projection; me: OwnNationView; send: Send; token: string }) {
+  const live = p.phase === 'DOMESTIC';
+  const maxF = Math.min(me.assets.factory, me.inventory.iron, me.inventory.fuel);
+  const surplus = me.inventory.grain - Math.min(2, me.inventory.grain);
+  const maxPairs = Math.floor(surplus / 2);
+  const submitted = me.orders.domestic;
+  const [factories, setFactories] = useState(submitted?.factoriesToRun ?? maxF);
+  const [pairs, setPairs] = useState(submitted?.grainPairsToSell ?? 0);
+  const [priority, setPriority] = useState<PaymentToken[]>(submitted?.paymentPriority ?? DEFAULT_PRIORITY);
+  const [preview, setPreview] = useState<DomesticPreview | null>(null);
+  const { msg, show } = useOutcome();
+  const relevant = (t: PaymentToken) =>
+    t.kind === 'HOME_GROUPS' ? me.groups.some((g) => g.location === 'HOME') : t.kind === 'HARBOR_GROUPS' ? me.groups.some((g) => g.location === t.harbor) : p.harbors[t.harbor].control === me.id;
+  const orders: DomesticOrders = useMemo(() => ({ factoriesToRun: factories, grainPairsToSell: pairs, paymentPriority: priority }), [factories, pairs, priority]);
+
+  useEffect(() => {
+    if (!live) return;
+    const t = setTimeout(() => {
+      api<{ preview: DomesticPreview }>('/api/preview/domestic', token, { orders })
+        .then((r) => setPreview(r.preview))
+        .catch(() => setPreview(null));
+    }, 200);
+    return () => clearTimeout(t);
+  }, [orders, live, token, p.round, me.inventory.capital, me.inventory.iron, me.inventory.fuel, me.inventory.grain]);
+
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= priority.length) return;
+    const next = [...priority];
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    setPriority(next);
+  };
+  const L = preview?.ledger;
+  return (
+    <div className="stack">
+      {!live && <Notice kind="info">Domestic orders are given during the Domestic phase.</Notice>}
+      <Panel title="Factories and grain">
+        <div className="form-row">
+          <label>
+            Factories to run
+            <Stepper value={factories} max={maxF} onChange={setFactories} label="factories" disabled={!live} />
+            <small className="muted">
+              each: 1 iron + 1 fuel → 5 capital · inputs for {maxF} of {me.assets.factory}
+            </small>
+          </label>
+        </div>
+        <div className="form-row">
+          <label>
+            Grain pairs to sell
+            <Stepper value={pairs} max={maxPairs} onChange={setPairs} label="grain pairs" disabled={!live} />
+            <small className="muted">2 grain → 1 capital · population eats {Math.min(2, me.inventory.grain)} first (+1 capital each)</small>
+          </label>
+        </div>
+      </Panel>
+      <Panel title="Payment order" aside={<small className="muted">costs are paid top to bottom; payment stops at the first item you can't afford</small>}>
+        <ol className="priority">
+          {priority.map((t, i) => (
+            <li key={tokenKey(t)} className={relevant(t) ? '' : 'muted'}>
+              <span>{tokenLabel(t)}</span>
+              {live && (
+                <span>
+                  <button className="btn ghost small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="move up">
+                    ↑
+                  </button>
+                  <button className="btn ghost small" disabled={i === priority.length - 1} onClick={() => move(i, 1)} aria-label="move down">
+                    ↓
+                  </button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </Panel>
+      {live && (
+        <Panel title="Exact result if the phase closed now" aside={<small className="muted">computed by the rules engine</small>}>
+          {preview?.ok && L ? (
+            <>
+              <div className="beforeafter">
+                <StockLine s={preview.before!} /> <span className="arrow">→</span> <StockLine s={preview.after!} />
+              </div>
+              <ul className="facts">
+                <li>Food +{L.foodRevenue}</li>
+                <li>
+                  Factories {L.factoriesRun} → +{L.factoryRevenue}
+                </li>
+                {L.grainSaleRevenue > 0 && <li>Grain sales +{L.grainSaleRevenue}</li>}
+                {L.harborCommercialIncome > 0 && <li>Harbor commerce +{L.harborCommercialIncome}</li>}
+                <li>Group upkeep −{L.upkeepPaid}</li>
+                {L.occupationPaid > 0 && <li>Occupation −{L.occupationPaid}</li>}
+              </ul>
+              {preview.unpaidGroups!.length > 0 && <Notice kind="err">Unpaid, so inactive this round and sent home: {preview.unpaidGroups!.join(', ')}</Notice>}
+              {preview.unpaidOccupation!.length > 0 && <Notice kind="err">Occupation unpaid at {preview.unpaidOccupation!.map(harborName).join(', ')}: the harbor reverts to neutral at resolution.</Notice>}
+            </>
+          ) : preview && !preview.ok ? (
+            <Notice kind="warn">{preview.message}</Notice>
+          ) : (
+            <p className="muted">Calculating…</p>
+          )}
+        </Panel>
+      )}
+      {live && (
+        <div className="submit-bar">
+          <ActionButton onClick={async () => show(await send('SUBMIT_DOMESTIC_ORDERS', orders), 'Domestic orders submitted. You can change them until the phase closes.')}>{submitted ? 'Update domestic orders' : 'Submit domestic orders'}</ActionButton>
+          <span className={submitted ? 'ok' : 'muted'}>{submitted ? `✓ Submitted: ${submitted.factoriesToRun} factories, ${submitted.grainPairsToSell} grain pairs` : 'Not submitted. Default: run as many factories as inputs allow, sell no grain.'}</span>
+        </div>
+      )}
+      {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+    </div>
+  );
+}
+
+// ---------------- Orders ----------------
+
+function OrdersTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Send }) {
+  const live = p.phase === 'ORDERS';
+  const subM = me.orders.military;
+  const subI = me.orders.investment;
+  const activeGroups = me.groups.filter((g) => g.upkeepPaidRound === p.round);
+  const [assign, setAssign] = useState<Record<string, GroupAssignment>>(() => subM?.assignments ?? {});
+  const [builds, setBuilds] = useState<Partial<Record<BuildKind, number>>>(subI?.builds ?? {});
+  const [restore, setRestore] = useState<HarborId[]>(subI?.restorations ?? []);
+  const mil = useOutcome();
+  const inv = useOutcome();
+
+  const submittedFuel = subM ? Object.values(subM.assignments).filter((a) => typeof a === 'object').length * S.military.fuelPerAttackingGroup : 0;
+  const submittedCost = subI
+    ? addStock(
+        BUILD_KINDS.reduce((acc, k) => addStock(acc, { capital: S.investments[k].capital * (subI.builds[k] ?? 0), iron: S.investments[k].iron * (subI.builds[k] ?? 0) }), ZERO),
+        { capital: S.occupation.restoration.capital * subI.restorations.length, iron: S.occupation.restoration.iron * subI.restorations.length },
+      )
+    : ZERO;
+  const freeFuel = me.available.fuel + (live ? submittedFuel : 0);
+  const freeCap = me.available.capital + (live ? submittedCost.capital : 0);
+  const freeIron = me.available.iron + (live ? submittedCost.iron : 0);
+  const fuel = Object.values(assign).filter((a) => typeof a === 'object').length * S.military.fuelPerAttackingGroup;
+  const cost = addStock(
+    BUILD_KINDS.reduce((acc, k) => addStock(acc, { capital: S.investments[k].capital * (builds[k] ?? 0), iron: S.investments[k].iron * (builds[k] ?? 0) }), ZERO),
+    { capital: S.occupation.restoration.capital * restore.length, iron: S.occupation.restoration.iron * restore.length },
+  );
+  const restorable = HARBORS.filter((h) => {
+    const hb = p.harbors[h];
+    return hb.control === me.id && hb.condition === 'DISRUPTED' && hb.capturedRound !== null && p.round > hb.capturedRound;
+  });
+  const optionValue = (a: GroupAssignment | undefined) => (a === undefined || a === 'HOLD' ? 'HOLD' : a === 'WITHDRAW' ? 'WITHDRAW' : `ATTACK:${a.attack}`);
+
+  return (
+    <div className="stack">
+      {!live && <Notice kind="info">Military and investment orders are given during the Orders phase.</Notice>}
+      <Panel title="Military orders" aside={<small className="muted">1 fuel per attacking group · each group has one order</small>}>
+        <table className="grid compact">
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Now at</th>
+              <th>Order</th>
+            </tr>
+          </thead>
+          <tbody>
+            {me.groups.map((g) => {
+              const active = g.upkeepPaidRound === p.round;
+              return (
+                <tr key={g.id}>
+                  <td>{g.id}</td>
+                  <td>{g.location === 'HOME' ? 'Home' : harborName(g.location)}</td>
+                  <td>
+                    {active ? (
+                      <select
+                        disabled={!live}
+                        value={optionValue(assign[g.id])}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          const next = { ...assign };
+                          if (v === 'HOLD') delete next[g.id];
+                          else next[g.id] = v === 'WITHDRAW' ? 'WITHDRAW' : { attack: v.split(':')[1] as HarborId };
+                          setAssign(next);
+                        }}
+                      >
+                        <option value="HOLD">{g.location === 'HOME' ? 'Stay home' : 'Hold position'}</option>
+                        {g.location !== 'HOME' && <option value="WITHDRAW">Withdraw home</option>}
+                        {HARBORS.filter((h) => p.harbors[h].control !== me.id).map((h) => (
+                          <option key={h} value={`ATTACK:${h}`}>
+                            Attack {harborName(h)} ({p.harbors[h].control === 'NEUTRAL' ? 'neutral, defence 1' : `held by ${SHORT[p.harbors[h].control as NationId]}, ${p.nations[p.harbors[h].control as NationId].groups[h]} defending`})
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="muted">inactive (upkeep unpaid)</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {activeGroups.length === 0 && <p className="muted">No active groups this round.</p>}
+        <p className={fuel > freeFuel ? 'err' : 'muted'}>
+          Fuel needed {fuel} of {freeFuel} free. A captured harbor costs 2 capital a round to hold, plus 2 upkeep for each group stationed there.
+        </p>
+        {live && (
+          <div className="submit-bar">
+            <ActionButton disabled={fuel > freeFuel} onClick={async () => mil.show(await send('SUBMIT_MILITARY_ORDERS', { assignments: assign }), 'Military orders submitted')}>
+              {subM ? 'Update military orders' : 'Submit military orders'}
+            </ActionButton>
+            <span className={subM ? 'ok' : 'muted'}>{subM ? '✓ Submitted' : 'Not submitted. Default: every group holds.'}</span>
+          </div>
+        )}
+        {mil.msg && <Notice kind={mil.msg.kind}>{mil.msg.text}</Notice>}
+      </Panel>
+
+      <Panel title="Investment orders" aside={<small className="muted">paid when the phase closes · active from round {p.round + 1}</small>}>
+        <table className="grid compact">
+          <thead>
+            <tr>
+              <th>Build</th>
+              <th>Cost each</th>
+              <th>Effect</th>
+              <th>Number</th>
+            </tr>
+          </thead>
+          <tbody>
+            {BUILD_KINDS.map((k) => {
+              const eligible = k === 'mine' ? me.canBuild.mine : k === 'well' ? me.canBuild.well : true;
+              return (
+                <tr key={k} className={eligible ? '' : 'muted'}>
+                  <td>{k === 'well' ? 'Oil well' : k === 'group' ? 'Task group' : k === 'merchant' ? 'Merchant fleet' : k[0]!.toUpperCase() + k.slice(1)}</td>
+                  <td>
+                    {S.investments[k].capital} capital + {S.investments[k].iron} iron
+                  </td>
+                  <td className="small">{BUILD_EFFECT[k]}</td>
+                  <td>{eligible ? <Stepper value={builds[k] ?? 0} onChange={(v) => setBuilds({ ...builds, [k]: v })} label={k} disabled={!live} /> : <small>not available to you</small>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {restorable.length > 0 && (
+          <div className="restore">
+            {restorable.map((h) => (
+              <label key={h}>
+                <input type="checkbox" disabled={!live} checked={restore.includes(h)} onChange={(e) => setRestore(e.target.checked ? [...restore, h] : restore.filter((x) => x !== h))} />
+                Restore {harborName(h)} ({S.occupation.restoration.capital} capital + {S.occupation.restoration.iron} iron). Succeeds if uncontested this round and you keep paying for the occupation.
+              </label>
+            ))}
+          </div>
+        )}
+        <p className={cost.capital > freeCap || cost.iron > freeIron ? 'err' : 'muted'}>
+          Total {cost.capital} capital and {cost.iron} iron · free {freeCap} capital and {freeIron} iron
+        </p>
+        {p.round === S.rounds && <Notice kind="warn">This is the final round: builds ordered now never activate.</Notice>}
+        {live && (
+          <div className="submit-bar">
+            <ActionButton disabled={cost.capital > freeCap || cost.iron > freeIron} onClick={async () => inv.show(await send('SUBMIT_INVESTMENT_ORDERS', { builds, restorations: restore }), 'Investment orders submitted')}>
+              {subI ? 'Update investment orders' : 'Submit investment orders'}
+            </ActionButton>
+            <span className={subI ? 'ok' : 'muted'}>{subI ? '✓ Submitted' : 'Not submitted. Default: build nothing.'}</span>
+          </div>
+        )}
+        {inv.msg && <Notice kind={inv.msg.kind}>{inv.msg.text}</Notice>}
+      </Panel>
+    </div>
+  );
+}
+
+const BUILD_EFFECT: Record<BuildKind, string> = {
+  farm: '+2 grain a round',
+  mine: '+2 iron a round',
+  well: '+2 fuel a round',
+  factory: 'turns 1 iron + 1 fuel into 5 capital',
+  merchant: '+2 shipping capacity',
+  group: '+1 task group (1 upkeep at home)',
+};
+
+// ---------------- News and final ----------------
+
+export function News({ p }: { p: Projection }) {
+  const digests = p.events.filter((e) => e.type === 'ROUND_DIGEST').reverse();
+  const notes = p.events.filter((e) => e.visibility.scope === 'PRIVATE').slice(-14).reverse();
+  return (
+    <Panel title="News">
+      {p.standings.length > 0 && (
+        <div className="standings">
+          {p.standings.map((s) => (
+            <div key={s.round}>
+              <small>After round {s.round}:</small>{' '}
+              {NATIONS.map((n) => (
+                <span key={n} className={`standing-pill s-${s.labels[n]}`} style={{ ['--c' as string]: COLOR[n] }}>
+                  {SHORT[n]} {s.labels[n].toLowerCase()}
+                </span>
+              ))}
+            </div>
+          ))}
+          <small className="muted">Broad standings only. Exact scores are revealed at the end.</small>
+        </div>
+      )}
+      {digests.length === 0 && <p className="muted">The first digest is published after round 1 resolves.</p>}
+      {digests.map((d) => (
+        <div key={d.seq} className="digest">
+          <h4>Round {String(d.data['round'])}</h4>
+          <ul>
+            {(d.data['headlines'] as string[]).map((h, i) => (
+              <li key={i}>{h}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {notes.length > 0 && (
+        <details className="private-log">
+          <summary>Your private log ({notes.length} latest)</summary>
+          <ul>
+            {notes.map((e) => (
+              <li key={e.seq}>
+                <small>
+                  R{e.round} {e.phase.toLowerCase()}
+                </small>{' '}
+                {describe(e)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </Panel>
+  );
+}
+
+function describe(e: GameEvent): string {
+  const d = e.data;
+  switch (e.type) {
+    case 'PRODUCTION':
+      return `Produced ${String(d['grain'])} grain, ${String(d['iron'])} iron, ${String(d['fuel'])} fuel; shipping capacity ${String(d['shippingCapacity'])}.`;
+    case 'TRADE_PROPOSED':
+      return `Trade ${(d['trade'] as Trade).id} proposed.`;
+    case 'TRADE_LOCKED':
+      return `Trade ${String(d['tradeId'])} locked.`;
+    case 'TRADE_EXPIRED':
+      return `Trade ${String(d['tradeId'])} expired unlocked.`;
+    case 'HARBOR_REQUEST_LOCKED':
+      return `${String(d['tier'])} request at ${String(d['harbor'])} for ${String(d['amount'])} locked.`;
+    case 'BID_LOST':
+      return `Outbid at ${String(d['harbor'])}; nothing paid.`;
+    case 'UPKEEP_SETTLED':
+      return `Upkeep paid ${String(d['upkeepPaid'])}${(d['unpaidGroups'] as string[]).length ? `; unpaid: ${(d['unpaidGroups'] as string[]).join(', ')}` : ''}.`;
+    case 'DOMESTIC_ORDERS_SUBMITTED':
+      return 'Domestic orders submitted.';
+    case 'MILITARY_ORDERS_SUBMITTED':
+      return `Military orders submitted (fuel ${String(d['fuel'])}).`;
+    case 'INVESTMENT_ORDERS_SUBMITTED':
+      return 'Investment orders submitted.';
+    case 'INVESTMENTS_PAID':
+      return `Investments paid: ${String((d['cost'] as Stock).capital)} capital, ${String((d['cost'] as Stock).iron)} iron.`;
+    case 'ASSETS_ACTIVATED':
+      return `New assets active: ${(d['kinds'] as string[]).join(', ')}.`;
+    default:
+      return e.type.toLowerCase().replace(/_/g, ' ');
+  }
+}
+
+export function FinalTab({ p, me }: { p: Projection; me?: NationId }) {
+  const f = p.final!;
+  const rows = f.result.ranking;
+  const one = (x: number) => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, '');
+  return (
+    <div className="stack">
+      <Panel title="National Power">
+        <p className="winner">
+          {f.result.winners.length > 1 ? 'Shared victory: ' : 'Victory: '}
+          {f.result.winners.map((n) => nationName(n)).join(' and ')}
+        </p>
+        <table className="grid scores">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Nation</th>
+              <th title="Utilized infrastructure">Infra</th>
+              <th title="Net operating income points">Income</th>
+              <th>Reserves</th>
+              <th>Economic</th>
+              <th>Maravia</th>
+              <th>Estoria</th>
+              <th>Strategic</th>
+              <th>Military</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((n) => {
+              const s = f.result.scores[n];
+              return (
+                <tr key={n} className={n === me ? 'me' : ''}>
+                  <td>{s.rank}</td>
+                  <td>
+                    <NationChip n={n} />
+                  </td>
+                  <td>{one(s.utilizedInfrastructure)}</td>
+                  <td>{one(s.netIncomePoints)}</td>
+                  <td>{one(s.reserves)}</td>
+                  <td>{one(s.economic)}</td>
+                  <td>{one(s.harbors.MARAVIA)}</td>
+                  <td>{one(s.harbors.ESTORIA)}</td>
+                  <td>{one(s.strategic)}</td>
+                  <td>{one(s.military)}</td>
+                  <td>
+                    <b>{one(s.total)}</b>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </Panel>
+      <Panel title="National objectives revealed" aside={<small className="muted">for the debrief; not scored</small>}>
+        <ul className="facts">
+          {NATIONS.map((n) => (
+            <li key={n}>
+              <NationChip n={n} short /> {f.result.objectives[n]}
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </div>
+  );
+}

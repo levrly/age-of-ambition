@@ -14,6 +14,7 @@ import type { NationId } from '../../src/engine/types.js';
 import { createRoomServer } from '../../src/server/http.js';
 import { Room, type RoomView } from '../../src/server/room.js';
 import { MERIDIAN_STRAIT_V0_1 as S } from '../../src/scenario/meridian-strait.v0_1.js';
+import { OBJECTIVES_V0_1 } from '../../src/scenario/meridian-strait.v0_1.objectives.js';
 
 const NATIONS: NationId[] = ['IRON', 'MERIDIAN', 'CONTINENTAL', 'AZHAR'];
 const load = (name: string) => JSON.parse(readFileSync(new URL(`../../fixtures/${name}.json`, import.meta.url), 'utf8')) as Fixture;
@@ -51,7 +52,7 @@ function checkSeatPayload(seat: NationId, raw: string, p: Projection, final: boo
   expect(p.viewer).toBe(seat);
   expect(p.facilitator).toBeNull();
   expect(p.me!.id).toBe(seat);
-  for (const other of NATIONS) if (other !== seat && !final) expect(raw.includes(S.nations[other].objective)).toBe(false);
+  for (const other of NATIONS) if (other !== seat && !final) expect(raw.includes(OBJECTIVES_V0_1[other])).toBe(false);
   for (const e of p.events) {
     expect(e.visibility.scope).not.toBe('FACILITATOR');
     if (e.visibility.scope === 'PRIVATE') expect(e.visibility.to).toContain(seat);

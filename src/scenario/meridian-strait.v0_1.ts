@@ -6,6 +6,9 @@
  * Do NOT edit values here to rebalance: a rules change needs a new scenario
  * version and a decision-log entry. `tests/engine/scenario.test.ts` pins every
  * value to the rulebook tables.
+ *
+ * National objectives are private and live in meridian-strait.v0_1.objectives.ts, so that
+ * this public configuration can be shipped to the browser client.
  */
 
 export const NATION_IDS = ['IRON', 'MERIDIAN', 'CONTINENTAL', 'AZHAR'] as const;
@@ -30,7 +33,6 @@ export interface NationSetup {
   shipping: number;
   canBuildMine: boolean;
   canBuildWell: boolean;
-  objective: string;
 }
 
 export interface TierTerms {
@@ -65,22 +67,18 @@ export const MERIDIAN_STRAIT_V0_1 = deepFreeze({
     IRON: {
       name: 'Iron Republic', capital: 10, farms: 0, mines: 2, wells: 0, factories: 1, shipping: 3,
       canBuildMine: true, canBuildWell: false,
-      objective: 'Operate two factories in one round.',
     },
     MERIDIAN: {
       name: 'Meridian Commonwealth', capital: 14, farms: 1, mines: 0, wells: 0, factories: 2, shipping: 6,
       canBuildMine: false, canBuildWell: false,
-      objective: 'Hold preferential or primary rights at both harbors.',
     },
     CONTINENTAL: {
       name: 'Continental Union', capital: 10, farms: 2, mines: 1, wells: 0, factories: 0, shipping: 3,
       canBuildMine: true, canBuildWell: false,
-      objective: 'Export the most grain across the campaign.',
     },
     AZHAR: {
       name: 'Azhar Federation', capital: 10, farms: 1, mines: 0, wells: 2, factories: 0, shipping: 3,
       canBuildMine: false, canBuildWell: true,
-      objective: 'Supply fuel to every other nation at least once.',
     },
   } satisfies Record<NationId, NationSetup>,
 

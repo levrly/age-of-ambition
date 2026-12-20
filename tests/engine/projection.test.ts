@@ -2,13 +2,14 @@
  * S5 Client projection test (D, "test payloads, not just hidden UI"; N2, N3, clarification 3).
  * Replays both fixtures and, after every command, checks every seat's serialized payload.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { apply, createGame } from '../../src/engine/engine.js';
 import { previewDomestic, projectFor } from '../../src/engine/projection.js';
 import type { Fixture } from '../../src/engine/replay.js';
 import type { Game, NationId } from '../../src/engine/types.js';
 import { MERIDIAN_STRAIT_V0_1 as S } from '../../src/scenario/meridian-strait.v0_1.js';
+import { OBJECTIVES_V0_1 } from '../../src/scenario/meridian-strait.v0_1.objectives.js';
 import { Sim } from './helpers.js';
 
 const NATIONS: NationId[] = ['IRON', 'MERIDIAN', 'CONTINENTAL', 'AZHAR'];
@@ -27,10 +28,10 @@ function checkSeat(g: Game, seat: NationId) {
   const p = projectFor(g, seat);
   const json = JSON.stringify(p);
   // Objectives: own visible throughout; others' hidden until FINAL (clarification 3).
-  expect(p.me!.objective).toBe(S.nations[seat].objective);
+  expect(p.me!.objective).toBe(OBJECTIVES_V0_1[seat]);
   for (const other of NATIONS) {
     if (other === seat) continue;
-    if (g.phase !== 'FINAL') expect(json.includes(S.nations[other].objective), `${seat} sees ${other}'s objective`).toBe(false);
+    if (g.phase !== 'FINAL') expect(json.includes(OBJECTIVES_V0_1[other]), `${seat} sees ${other}'s objective`).toBe(false);
   }
   // Only own private state.
   expect(p.facilitator).toBeNull();
@@ -51,7 +52,7 @@ function checkSeat(g: Game, seat: NationId) {
     for (const k of SCORE_KEYS) expect(keys.has(k), `${seat} payload has score key ${k} in ${g.round}/${g.phase}`).toBe(false);
     expect(p.final).toBeNull();
   } else {
-    expect(p.final!.result.objectives[seat]).toBe(S.nations[seat].objective);
+    expect(p.final!.result.objectives[seat]).toBe(OBJECTIVES_V0_1[seat]);
   }
 }
 
@@ -92,7 +93,7 @@ describe('S5 Client projection privacy', () => {
     const p = projectFor(s.game, 'FACILITATOR');
     expect(p.me).toBeNull();
     expect(p.facilitator!.submissions.domestic).toEqual(['IRON']);
-    expect(p.facilitator!.game.nations.AZHAR.objective).toBe(S.nations.AZHAR.objective);
+    expect(p.facilitator!.game.nations.AZHAR.objective).toBe(OBJECTIVES_V0_1.AZHAR);
   });
 });
 
@@ -110,5 +111,29 @@ describe('Domestic preview', () => {
     expect(pv.after).toEqual({ capital: 17, grain: 0, iron: 2, fuel: 0 });
     expect(JSON.stringify(pv)).not.toContain('MERIDIAN-G1');
     expect(previewDomestic(s.game, 'IRON', { factoriesToRun: 3, grainPairsToSell: 0 }).code).toBe('FACTORY_INPUTS');
+  });
+});
+
+describe('S5 Objectives never ship to the browser', () => {
+  it('pins the rulebook objectives and keeps them out of the public scenario config', () => {
+    expect(OBJECTIVES_V0_1).toEqual({
+      IRON: 'Operate two factories in one round.',
+      MERIDIAN: 'Hold preferential or primary rights at both harbors.',
+      CONTINENTAL: 'Export the most grain across the campaign.',
+      AZHAR: 'Supply fuel to every other nation at least once.',
+    });
+    const publicConfig = JSON.stringify(S);
+    for (const text of Object.values(OBJECTIVES_V0_1)) expect(publicConfig).not.toContain(text);
+  });
+
+  it('the built client bundle contains no objective text (run after `npm run build:client`)', () => {
+    const dir = new URL('../../dist/client/assets/', import.meta.url);
+    if (!existsSync(dir)) return; // not built in this checkout
+    const bundle = readdirSync(dir)
+      .filter((f) => f.endsWith('.js'))
+      .map((f) => readFileSync(new URL(f, dir), 'utf8'))
+      .join('\n');
+    expect(bundle.length).toBeGreaterThan(1000);
+    for (const text of Object.values(OBJECTIVES_V0_1)) expect(bundle).not.toContain(text);
   });
 });

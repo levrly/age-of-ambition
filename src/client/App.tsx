@@ -1,0 +1,149 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { NationId } from '../engine/types.js';
+import type { RoomMeta } from '../server/protocol.js';
+import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { api, ApiError, clearSession, loadSession, saveSession, useRoom, type Session } from './api.js';
+import { FacilitatorView } from './FacilitatorView.js';
+import { SeatView } from './SeatView.js';
+import { COLOR, NATIONS, Notice } from './ui.js';
+
+function takeFacilitatorKeyFromHash(): Session | null {
+  const m = /[#&]f=([0-9a-f]{16,})/.exec(location.hash);
+  if (!m) return null;
+  history.replaceState(null, '', location.pathname); // keep the key out of the address bar
+  const s: Session = { kind: 'facilitator', token: m[1]! };
+  saveSession(s);
+  return s;
+}
+
+export function App() {
+  const [session, setSession] = useState<Session | null>(() => takeFacilitatorKeyFromHash() ?? loadSession());
+  const [lostMsg, setLostMsg] = useState<string | null>(null);
+  const leave = useCallback(() => {
+    clearSession();
+    setSession(null);
+  }, []);
+  const lost = useCallback(() => {
+    clearSession();
+    setSession(null);
+    setLostMsg('This tab no longer controls a seat. It may have moved to another tab with its rejoin code, or the facilitator freed it.');
+  }, []);
+  const room = useRoom(session, lost);
+
+  if (!session)
+    return (
+      <Join
+        message={lostMsg}
+        onJoined={(s) => {
+          saveSession(s);
+          setLostMsg(null);
+          setSession(s);
+        }}
+      />
+    );
+  if (!room.view)
+    return (
+      <div className="loading">
+        <p>{room.offline ? 'Cannot reach the room server. Retrying…' : 'Connecting to the room…'}</p>
+        <button className="btn ghost" onClick={leave}>
+          Back to join
+        </button>
+      </div>
+    );
+  if (session.kind === 'facilitator') return <FacilitatorView session={session} view={room.view} send={room.send} serverNow={room.serverNow} offline={room.offline} onLeave={leave} />;
+  return <SeatView session={session} view={room.view} send={room.send} serverNow={room.serverNow} offline={room.offline} onLeave={leave} />;
+}
+
+const PROFILE: Record<NationId, string> = {
+  IRON: 'Iron mines and a factory. Short of food and fuel.',
+  MERIDIAN: 'Two factories and the largest merchant fleet. Short of raw materials.',
+  CONTINENTAL: 'Grain farms and a mine. Little industry.',
+  AZHAR: 'Oil wells. Needs partners to turn fuel into capital.',
+};
+
+function Join({ onJoined, message }: { onJoined: (s: Session) => void; message: string | null }) {
+  const [lobby, setLobby] = useState<RoomMeta | null>(null);
+  const [code, setCode] = useState('');
+  const [nation, setNation] = useState<NationId | null>(null);
+  const [rejoin, setRejoin] = useState('');
+  const [mode, setMode] = useState<'join' | 'rejoin'>('join');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const load = () => api<RoomMeta & { ok: true }>('/api/lobby').then(setLobby, () => setLobby(null));
+    void load();
+    const t = setInterval(load, 2000);
+    return () => clearInterval(t);
+  }, []);
+
+  const submit = async () => {
+    if (!nation) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const r =
+        mode === 'join'
+          ? await api<{ token: string; rejoinCode: string; nation: NationId }>('/api/join', null, { roomCode: code, nation })
+          : await api<{ token: string; rejoinCode: string; nation: NationId }>('/api/rejoin', null, { roomCode: code, nation, rejoinCode: rejoin });
+      onJoined({ kind: 'seat', token: r.token, nation: r.nation, rejoinCode: r.rejoinCode });
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const claimed = (n: NationId) => lobby?.seats.find((s) => s.nation === n)?.claimed ?? false;
+  return (
+    <div className="join">
+      <div className="join-card">
+        <p className="eyebrow">Age of Ambition</p>
+        <h1>Meridian Strait</h1>
+        <p className="lede">Four nations, two harbors, five rounds. Pick your seat.</p>
+        {message && <Notice kind="warn">{message}</Notice>}
+        <label className="field">
+          Room code
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="from the facilitator" maxLength={8} autoFocus />
+        </label>
+        <div className="nation-pick">
+          {NATIONS.map((n) => {
+            const taken = claimed(n);
+            const selectable = mode === 'rejoin' ? taken : !taken;
+            return (
+              <button key={n} className={`pick ${nation === n ? 'on' : ''}`} style={{ ['--c' as string]: COLOR[n] }} disabled={!selectable} onClick={() => setNation(n)}>
+                <b>{S.nations[n].name}</b>
+                <span>{PROFILE[n]}</span>
+                <small>{taken ? 'taken' : 'open'}</small>
+              </button>
+            );
+          })}
+        </div>
+        {mode === 'rejoin' && (
+          <label className="field">
+            Rejoin code for that seat
+            <input value={rejoin} onChange={(e) => setRejoin(e.target.value.toUpperCase())} maxLength={8} />
+          </label>
+        )}
+        {err && <Notice kind="err">{err}</Notice>}
+        <div className="join-actions">
+          <button className="btn primary" disabled={busy || !nation || !code} onClick={submit}>
+            {mode === 'join' ? 'Take this seat' : 'Move my seat to this tab'}
+          </button>
+          <button
+            className="btn ghost"
+            onClick={() => {
+              setMode(mode === 'join' ? 'rejoin' : 'join');
+              setNation(null);
+              setErr(null);
+            }}
+          >
+            {mode === 'join' ? 'I already have a seat' : 'Take a new seat instead'}
+          </button>
+        </div>
+        {!lobby && <p className="muted small">Waiting for the room server…</p>}
+        <p className="muted small">Each seat is controlled by one tab at a time. A refresh keeps your seat. To move to another tab or device, use the rejoin code shown in your seat.</p>
+      </div>
+    </div>
+  );
+}

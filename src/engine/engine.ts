@@ -3,6 +3,7 @@
  * `apply` never mutates its input: it works on a structured clone and returns a new Game.
  */
 import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { OBJECTIVES_V0_1 } from '../scenario/meridian-strait.v0_1.objectives.js';
 import { runBriefing } from './briefing.js';
 import { acceptTrade, closeDiplomacy, declineTrade, proposeTrade, submitHarborRequest, voteCancelTrade, withdrawHarborRequest, withdrawProposal } from './diplomacy.js';
 import { closeDomestic, submitDomesticOrders } from './domestic.js';
@@ -50,7 +51,7 @@ export function createGame(): Game {
       nextGroupNumber: groups.length + 1,
       shipping: { base: t.shipping, capacity: t.shipping, used: 0 },
       canBuild: { mine: t.canBuildMine, well: t.canBuildWell },
-      objective: t.objective,
+      objective: OBJECTIVES_V0_1[n],
       ledger: emptyLedger(inventory),
     };
   }

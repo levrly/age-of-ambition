@@ -19,5 +19,8 @@
     "tests",
     "scripts",
     "fixtures/src"
+  ],
+  "exclude": [
+    "src/client"
   ]
 }

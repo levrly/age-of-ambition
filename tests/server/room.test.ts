@@ -7,6 +7,7 @@ import { replay, stateHash } from '../../src/engine/replay.js';
 import type { Phase } from '../../src/engine/types.js';
 import { Room, SUGGESTED_SECONDS, type CommandRequest } from '../../src/server/room.js';
 import { MERIDIAN_STRAIT_V0_1 as S } from '../../src/scenario/meridian-strait.v0_1.js';
+import { OBJECTIVES_V0_1 } from '../../src/scenario/meridian-strait.v0_1.objectives.js';
 
 let reqN = 0;
 const rid = () => `req-${String(++reqN).padStart(6, '0')}`;
@@ -93,7 +94,7 @@ describe('Seats and session tokens', () => {
     const json = JSON.stringify(sv.ok && sv.view);
     expect(json).not.toContain(room.facilitatorKey);
     expect(json).not.toContain(t.IRON);
-    expect(json).not.toContain(S.nations.IRON.objective);
+    expect(json).not.toContain(OBJECTIVES_V0_1.IRON);
   });
 });
 

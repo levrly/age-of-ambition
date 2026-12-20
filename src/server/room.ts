@@ -13,10 +13,13 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { apply, createGame } from '../engine/engine.js';
-import { previewDomestic, projectFor, type DomesticPreview, type Projection, type Viewer } from '../engine/projection.js';
+import { previewDomestic, projectFor, type DomesticPreview, type Viewer } from '../engine/projection.js';
 import { replay, stateHash, type Fixture, type FixtureCommand } from '../engine/replay.js';
 import type { Command, CommandBody, DomesticOrders, Game, NationId, Phase } from '../engine/types.js';
 import { NATION_IDS } from '../scenario/meridian-strait.v0_1.js';
+import type { Clock, RoomMeta, RoomView } from './protocol.js';
+
+export type { Clock, RoomMeta, RoomView } from './protocol.js';
 
 /** Suggested phase lengths from F§4 (minutes → seconds). Display only: the facilitator closes phases (D11). */
 export const SUGGESTED_SECONDS: Record<Phase, number> = {
@@ -37,28 +40,6 @@ export interface Seat {
   /** Short code the player can type to reattach from a new tab or device. */
   rejoinCode: string | null;
   lastSeen: number | null;
-}
-
-export interface Clock {
-  /** Wall-clock deadline while running. */
-  endsAt: number | null;
-  /** Seconds left while paused or stopped. */
-  remaining: number;
-  running: boolean;
-}
-
-export interface RoomMeta {
-  rev: number;
-  serverNow: number;
-  paused: boolean;
-  clock: Clock;
-  seats: { nation: NationId; claimed: boolean; connected: boolean }[];
-}
-
-export interface RoomView extends RoomMeta {
-  projection: Projection;
-  /** Facilitator only: rejoin codes for helping players, and the live fingerprint. */
-  admin: { rejoinCodes: Record<NationId, string | null>; stateHash: string; commandCount: number; roomCode: string } | null;
 }
 
 export interface CommandRequest {
