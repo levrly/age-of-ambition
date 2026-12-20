@@ -104,3 +104,12 @@ describe('Milestone 2 browser campaign', () => {
     expect(r.game.history[0]!.nations.IRON.netOperatingIncome).toBe(7);
   });
 });
+
+describe('Milestone 2 LAN dry run', () => {
+  it('the command log from the two-device LAN dry run replays to the fingerprint the room reported', () => {
+    const f = JSON.parse(readFileSync(new URL('../../docs/acceptance/m2-lan-dry-run-campaign.json', import.meta.url), 'utf8')) as Fixture;
+    const r = replay(f);
+    expect(r.hash).toBe('671b943114eb9c77dc9a26142b12f777aa00f83acf4ff3f5edb5527034445148');
+    expect(r.game.phase).toBe('FINAL');
+  });
+});
