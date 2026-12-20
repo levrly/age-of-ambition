@@ -368,7 +368,7 @@ These measure dead ends, not fun.
 
 **What it suggests.** Each finding was checked against the replay.
 - Harbors decided both games.
-  - In game B, a round-1 concession won at the minimum bid of 3 was about half of one leader's score.
+  - In game B, a cheap round-1 concession (minimum bid 3) gave Meridian about half of its interim score after round 2, but those rights expired before the scored rounds 4 and 5, and Meridian finished last. (Corrected after review: an earlier version said it was half of a leader's final score.)
   - Two bids tied, and no player knew the tie rule.
 - Meridian came last twice, with two different player types.
 - There were no attacks in either game.
@@ -438,7 +438,7 @@ in another, join any nation with the room code, and press Start. The computer pl
 
 ### B. Raised by the simulated playtest (sent to the design chat on December 20)
 
-1. **Harbor weight.** Is a minimum-bid round-1 concession being worth about half a leader's score intended? If not,
+1. **Harbor weight.** Harbors decided both games. Is their weight intended? If not,
    which lever should change: tier scores, minimum bids or the 40-point cap?
 2. **Bid information.** Should players learn anything about rivals' bids, either the winning margin afterwards or live
    bids?

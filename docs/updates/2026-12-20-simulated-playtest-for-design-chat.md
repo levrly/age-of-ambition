@@ -78,8 +78,8 @@ score was real.
 
 ## Questions for you (each would change outcomes, so nothing has been changed)
 
-1. **Harbor weight.** A minimum-bid concession in round 1 was worth about half of a leader's score, and harbors decided
-   both games. Is that intended? If not, which lever should change: concession scores, minimum bids or the 40-point cap?
+1. **Harbor weight.** Harbors decided both games. (Correction: an earlier version said a minimum-bid round-1 concession was worth
+   about half of a leader's score. In fact a cheap round-1 concession (minimum bid 3) gave Meridian about half of its interim score after round 2, but those rights expired before the scored rounds 4 and 5, and Meridian finished last.) Is the harbors' weight intended? If not, which lever should change: concession scores, minimum bids or the 40-point cap?
 2. **Bid information.** Should players learn anything about rivals' bids: the winning margin after Results, or bids during
    Negotiate? Margins after the fact change little. Live bids would change play.
 3. **Meridian.** It came last twice. Should it get the alternative start already offered in the v0.2 delta (1 extra iron

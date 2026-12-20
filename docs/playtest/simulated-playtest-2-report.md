@@ -170,8 +170,8 @@ Where a count is given, it is how many of the eight players raised the point unp
 
 Nothing here has been changed in the rules. These are the decisions that would change outcomes:
 
-1. **Harbor weight.** Harbors decided both games, and a minimum-bid concession in round 1 was worth about half of a
-   leader's National Power. Is that intended, or should concession scores, minimum bids or the 40-point cap change?
+1. **Harbor weight.** Harbors decided both games. (Correction, December 20: an earlier version said a minimum-bid round-1 concession
+   was worth about half of a leader's National Power. In fact a cheap round-1 concession (minimum bid 3) gave Meridian about half of its interim score after round 2, but those rights expired before the scored rounds 4 and 5, and Meridian finished last.) Is the harbors' weight intended, or should concession scores, minimum bids or the 40-point cap change?
 2. **Bid information.** Should players see anything about bids: rivals' bids during Negotiate, the winning margin after
    Results, or the tie rule (earlier locked bid wins)? Showing the tie rule and the result after the fact changes no
    outcome. Showing bids during Negotiate would.
