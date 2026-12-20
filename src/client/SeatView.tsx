@@ -11,7 +11,7 @@ import { DraftBaseline, matching, schedule, type Keyed } from './drafts.js';
 import { FlowBar, FlowWhatNow, harborWindow, OutlookPanel, StageTrack } from './Flow.js';
 import { HowToPlayButton, WhatNow } from './Guide.js';
 import { StoryPanels } from './Story.js';
-import { FlagMoment } from './Solo.js';
+import { FirstMovesPanel, FlagMoment } from './Solo.js';
 import {
   ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
   RES_GLYPH, RES_LABEL, SHORT, Stepper, STOCK_KEYS, StockLine, TIER_LABEL,
@@ -126,6 +126,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
         <>
           <FlowBar view={view} token={session.token} serverNow={serverNow} me={me.id} unsaved={ordersDirty && p.phase === 'DOMESTIC' ? () => saveOrdersRef.current?.() ?? Promise.resolve(true) : null} />
           <FlowWhatNow view={view} me={me} goTo={goTo} />
+          {p.phase === 'DIPLOMACY' && <FirstMovesPanel p={p} goTo={goTo} />}
         </>
       ) : (
         <WhatNow p={p} me={me} seated={seated} goTo={goTo} />

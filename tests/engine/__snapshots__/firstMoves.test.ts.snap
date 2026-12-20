@@ -1,0 +1,155 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`first-turn prompts > gives AZHAR three prompts, each with a cost, timing and sources 1`] = `
+[
+  {
+    "cost": "5 capital + 2 iron.",
+    "sources": [
+      "your nation",
+      "rules",
+    ],
+    "tab": "orders",
+    "text": "You have no factory, so your goods earn little on their own: a factory turns 1 iron + 1 fuel into 5 capital. You have 10 capital and 1 iron, so you are short of 1 iron.",
+    "title": "Build your first factory",
+    "when": "Order it in the Orders phase. It runs from next round.",
+  },
+  {
+    "cost": "Nothing. For comparison, the outside market pays 1 capital for 3 fuel.",
+    "sources": [
+      "your nation",
+      "starting table",
+      "rules",
+    ],
+    "tab": "trade",
+    "text": "After your own needs, you have 5 fuel to spare. Iron Republic and Meridian Commonwealth produce no fuel but run factories, so they are likely buyers.",
+    "title": "Sell your 5 spare fuel",
+    "when": "Delivered when Negotiate ends; you are paid at the same time.",
+  },
+  {
+    "cost": "Secured access: 3 capital. Concessions are bid for, from 3 capital.",
+    "sources": [
+      "rules",
+    ],
+    "tab": "harbors",
+    "text": "Harbors are worth up to 20 points each (40 for both), the largest part of the score, but only rounds 4 and 5 count. A right bought in a round is active for the next 2: buy in round 3 to cover both scored rounds.",
+    "title": "Plan your harbor rights for rounds 4 and 5",
+    "when": "Bought now, a right is active in rounds 2 and 3, which score nothing. Keep capital for round 3.",
+  },
+]
+`;
+
+exports[`first-turn prompts > gives CONTINENTAL three prompts, each with a cost, timing and sources 1`] = `
+[
+  {
+    "cost": "5 capital + 2 iron.",
+    "sources": [
+      "your nation",
+      "rules",
+    ],
+    "tab": "orders",
+    "text": "You have no factory, so your goods earn little on their own: a factory turns 1 iron + 1 fuel into 5 capital. You have 10 capital and 3 iron.",
+    "title": "Build your first factory",
+    "when": "Order it in the Orders phase. It runs from next round.",
+  },
+  {
+    "cost": "Nothing. For comparison, the outside market pays 1 capital for 2 grain.",
+    "sources": [
+      "your nation",
+      "starting table",
+      "rules",
+    ],
+    "tab": "trade",
+    "text": "After feeding your people, you have 3 grain to spare. Iron Republic produces no grain, so it is a likely buyer.",
+    "title": "Sell your 3 spare grain",
+    "when": "Delivered when Negotiate ends; you are paid at the same time.",
+  },
+  {
+    "cost": "Secured access: 3 capital. Concessions are bid for, from 3 capital.",
+    "sources": [
+      "rules",
+    ],
+    "tab": "harbors",
+    "text": "Harbors are worth up to 20 points each (40 for both), the largest part of the score, but only rounds 4 and 5 count. A right bought in a round is active for the next 2: buy in round 3 to cover both scored rounds.",
+    "title": "Plan your harbor rights for rounds 4 and 5",
+    "when": "Bought now, a right is active in rounds 2 and 3, which score nothing. Keep capital for round 3.",
+  },
+]
+`;
+
+exports[`first-turn prompts > gives IRON three prompts, each with a cost, timing and sources 1`] = `
+[
+  {
+    "cost": "What you agree in the trade. For comparison, the outside market sells grain at 2 capital.",
+    "sources": [
+      "your nation",
+      "starting table",
+      "rules",
+    ],
+    "tab": "trade",
+    "text": "Your people eat 2 grain a round and you have 1. Each grain you are short costs 1 capital of income. Meridian Commonwealth, Continental Union and Azhar Federation have farms.",
+    "title": "Get 1 grain to feed your people",
+    "when": "Food is counted in the Orders phase, after trades are delivered.",
+  },
+  {
+    "cost": "Nothing. For comparison, the outside market pays 1 capital for 3 iron.",
+    "sources": [
+      "your nation",
+      "starting table",
+      "rules",
+    ],
+    "tab": "trade",
+    "text": "After your own factories, you have 4 iron to spare. Meridian Commonwealth produces no iron but runs factories, so it is a likely buyer.",
+    "title": "Sell your 4 spare iron",
+    "when": "Delivered when Negotiate ends; you are paid at the same time.",
+  },
+  {
+    "cost": "Secured access: 3 capital. Concessions are bid for, from 3 capital.",
+    "sources": [
+      "rules",
+    ],
+    "tab": "harbors",
+    "text": "Harbors are worth up to 20 points each (40 for both), the largest part of the score, but only rounds 4 and 5 count. A right bought in a round is active for the next 2: buy in round 3 to cover both scored rounds.",
+    "title": "Plan your harbor rights for rounds 4 and 5",
+    "when": "Bought now, a right is active in rounds 2 and 3, which score nothing. Keep capital for round 3.",
+  },
+]
+`;
+
+exports[`first-turn prompts > gives MERIDIAN three prompts, each with a cost, timing and sources 1`] = `
+[
+  {
+    "cost": "What you agree in the trade. For comparison, the outside market sells iron at 3 and fuel at 3 capital a unit.",
+    "sources": [
+      "your nation",
+      "starting table",
+      "rules",
+    ],
+    "tab": "trade",
+    "text": "You have 2 factories; a factory turns 1 iron + 1 fuel into 5 capital. Iron Republic and Continental Union produce iron. Azhar Federation produces fuel. Offer them something in return.",
+    "title": "Get 1 iron and 1 fuel so your factories run",
+    "when": "A locked trade is delivered when Negotiate ends, in time for this round's factories.",
+  },
+  {
+    "cost": "Nothing. For comparison, the outside market pays 1 capital for 2 grain.",
+    "sources": [
+      "your nation",
+      "starting table",
+      "rules",
+    ],
+    "tab": "trade",
+    "text": "After feeding your people, you have 1 grain to spare. Iron Republic produces no grain, so it is a likely buyer.",
+    "title": "Sell your 1 spare grain",
+    "when": "Delivered when Negotiate ends; you are paid at the same time.",
+  },
+  {
+    "cost": "Secured access: 3 capital. Concessions are bid for, from 3 capital.",
+    "sources": [
+      "rules",
+    ],
+    "tab": "harbors",
+    "text": "Harbors are worth up to 20 points each (40 for both), the largest part of the score, but only rounds 4 and 5 count. A right bought in a round is active for the next 2: buy in round 3 to cover both scored rounds.",
+    "title": "Plan your harbor rights for rounds 4 and 5",
+    "when": "Bought now, a right is active in rounds 2 and 3, which score nothing. Keep capital for round 3.",
+  },
+]
+`;

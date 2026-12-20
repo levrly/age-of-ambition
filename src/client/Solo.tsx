@@ -7,6 +7,8 @@ import { api, ApiError, type Session } from './api.js';
 import { HowToPlayButton } from './Guide.js';
 import { COLOR, NATIONS, Notice, SHORT } from './ui.js';
 import { RULES_V0_2 } from '../scenario/rulesets.js';
+import { firstMoves } from '../engine/firstMoves.js';
+import type { Projection } from '../engine/projection.js';
 
 /** What each nation is like to play, from the public starting table. */
 export const PROFILE: Record<NationId, { has: string; needs: string }> = {
@@ -143,5 +145,43 @@ export function FlagMoment({ token }: { token: string }) {
       )}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
     </div>
+  );
+}
+
+/** Three first-turn prompts (round 1), from the seat's own view, the public table and the rules. */
+export function FirstMovesPanel({ p, goTo }: { p: Projection; goTo: (t: 'trade' | 'harbors' | 'orders') => void }) {
+  const [hidden, setHidden] = useState(false);
+  const moves = firstMoves(p);
+  if (hidden || p.round !== 1 || !moves.length) return null;
+  const label = { trade: 'Open Trade', harbors: 'Open Harbors', orders: 'Open Orders' } as const;
+  return (
+    <section className="first-moves">
+      <header>
+        <h2>Three good first moves</h2>
+        <button className="btn ghost small" onClick={() => setHidden(true)}>
+          Hide
+        </button>
+      </header>
+      <div className="first-moves-grid">
+        {moves.map((m, i) => (
+          <article key={i} className="move-card">
+            <b>{m.title}</b>
+            <p>{m.text}</p>
+            <dl>
+              <dt>Cost</dt>
+              <dd>{m.cost}</dd>
+              <dt>When</dt>
+              <dd>{m.when}</dd>
+            </dl>
+            <footer>
+              <small className="muted">From: {m.sources.join(', ')}</small>
+              <button className="btn ghost small" onClick={() => goTo(m.tab)}>
+                {label[m.tab]}
+              </button>
+            </footer>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }

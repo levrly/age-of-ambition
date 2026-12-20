@@ -1335,3 +1335,61 @@ input {
   font-weight: 600;
   font-size: 0.85rem;
 }
+.first-moves {
+  margin: 10px 20px;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+}
+.first-moves > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.first-moves h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.first-moves-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.move-card {
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--me);
+  border-radius: 8px;
+  background: #fff;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.move-card p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.move-card dl {
+  margin: 2px 0 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  font-size: 0.85rem;
+}
+.move-card dt {
+  font-weight: 700;
+}
+.move-card dd {
+  margin: 0;
+  color: var(--ink-2);
+}
+.move-card footer {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
