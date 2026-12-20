@@ -1,0 +1,25 @@
+<svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icons">
+<g id="Icon/Grain">
+<g id="stalks">
+<path id="Vector" d="M12 25L28 43M24 23V43M36 25L20 43" stroke-width="5" stroke-linecap="round" stroke="#1B2230"/>
+<path id="Vector_2" d="M12 25L28 43M24 23V43M36 25L20 43" stroke-width="2" stroke-linecap="round" stroke="#D9A93A"/>
+</g>
+<g id="left-grain-head">
+<path id="Vector_3" d="M15 29C9 28 5 24 5 20L9 21C5 17 5 13 6 9C10 10 13 12 14 16L16 13C19 17 19 21 17 23L20 22C21 26 19 29 15 29Z" fill="#D9A93A" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+<path id="Vector_4" d="M10 17L16 26" stroke-width="2" stroke-linecap="round" stroke="#1B2230"/>
+</g>
+<g id="right-grain-head">
+<path id="Vector_5" d="M33 29C39 28 43 24 43 20L39 21C43 17 43 13 42 9C38 10 35 12 34 16L32 13C29 17 29 21 31 23L28 22C27 26 29 29 33 29Z" fill="#D9A93A" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+<path id="Vector_6" d="M38 17L32 26" stroke-width="2" stroke-linecap="round" stroke="#1B2230"/>
+</g>
+<g id="center-grain-head">
+<path id="Vector_7" d="M24 26C19 24 17 20 18 16L21 17C18 14 18 10 20 8L22 10C21 7 22 4 24 2C26 4 27 7 26 10L28 8C30 10 30 14 27 17L30 16C31 20 29 24 24 26Z" fill="#D9A93A" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+<path id="Vector_8" d="M24 12V23" stroke-width="2" stroke-linecap="round" stroke="#1B2230"/>
+</g>
+<g id="bundle-tie">
+<path id="Vector_9" d="M18 32H30L29 37H19L18 32Z" fill="#D9A93A" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+</g>
+</g>
+</g>
+</svg>

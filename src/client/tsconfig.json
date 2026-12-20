@@ -18,6 +18,7 @@
   },
   "include": [
     "./**/*.ts",
-    "./**/*.tsx"
+    "./**/*.tsx",
+    "../../tests/client/board.test.ts"
   ]
 }

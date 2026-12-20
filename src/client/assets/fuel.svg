@@ -1,0 +1,15 @@
+<svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icons">
+<g id="Icon/Fuel">
+<g id="oil-drum">
+<path id="Vector" d="M10 9C10 6.8 16.3 5 24 5C31.7 5 38 6.8 38 9V39C38 41.2 31.7 43 24 43C16.3 43 10 41.2 10 39V9Z" fill="#2B2B2B" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+<path id="Vector_2" d="M24 13C31.732 13 38 11.2091 38 9C38 6.79086 31.732 5 24 5C16.268 5 10 6.79086 10 9C10 11.2091 16.268 13 24 13Z" fill="#2B2B2B" stroke-width="2" stroke="#1B2230"/>
+<g id="horizontal-ribs">
+<path id="Vector_3" d="M9 16C16 18.7 32 18.7 39 16V20C32 22.7 16 22.7 9 20V16Z" fill="#2B2B2B" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+<path id="Vector_4" d="M9 32C16 34.7 32 34.7 39 32V36C32 38.7 16 38.7 9 36V32Z" fill="#2B2B2B" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+</g>
+<path id="oil-drop" d="M24 22C22.8 24 20 26.6 20 28.5C20 30.7 21.8 32 24 32C26.2 32 28 30.7 28 28.5C28 26.6 25.2 24 24 22Z" fill="#C98A1C" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+</g>
+</g>
+</g>
+</svg>

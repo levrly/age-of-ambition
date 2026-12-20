@@ -21,6 +21,7 @@
     "fixtures/src"
   ],
   "exclude": [
-    "src/client"
+    "src/client",
+    "tests/client/board.test.ts"
   ]
 }

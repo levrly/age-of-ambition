@@ -1,0 +1,11 @@
+<svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icons">
+<g id="Icon/Iron">
+<g id="iron-ingot">
+<path id="right-face" d="M30 22L36 14L42 26L34 34L30 22Z" fill="#6B7280" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+<path id="front-face" d="M11 22H30L34 34H6L11 22Z" fill="#6B7280" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+<path id="top-face" d="M18 14H36L30 22H11L18 14Z" fill="#9AA1AD" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+</g>
+</g>
+</g>
+</svg>

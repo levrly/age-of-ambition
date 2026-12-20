@@ -12,6 +12,7 @@ import { FlowBar, FlowWhatNow, harborWindow, OutlookPanel, StageTrack } from './
 import { HowToPlayButton, WhatNow } from './Guide.js';
 import { StoryPanels } from './Story.js';
 import { FirstMovesPanel, FlagMoment } from './Solo.js';
+import { BoardMap } from './BoardMap.js';
 import {
   ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
   RES_GLYPH, RES_LABEL, SHORT, Stepper, STOCK_KEYS, StockLine, TIER_LABEL,
@@ -52,6 +53,8 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
     });
   };
   const [showCode, setShowCode] = useState(false);
+  // A click on a nation on the board opens the trade form with that nation chosen.
+  const [tradeWith, setTradeWith] = useState<{ n: NationId; at: number } | null>(null);
   // Unsaved Orders-phase changes, so Ready and Close can offer to save them first.
   const [ordersDirty, setOrdersDirty] = useState(false);
   const saveOrdersRef = useRef<(() => Promise<boolean>) | null>(null);
@@ -132,11 +135,27 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
         <WhatNow p={p} me={me} seated={seated} goTo={goTo} />
       )}
 
+      {flow && (
+        <section className="board-row">
+          <BoardMap
+            p={p}
+            me={me}
+            send={send as never}
+            goTo={goTo}
+            tradeWith={(n) => {
+              setTradeWith({ n, at: Date.now() });
+              goTo('trade');
+            }}
+          />
+        </section>
+      )}
       <main className="layout">
         <div className="col-left">
-          <Panel title="The board">
-            <Board p={p} me={me.id} />
-          </Panel>
+          {!flow && (
+            <Panel title="The board">
+              <Board p={p} me={me.id} />
+            </Panel>
+          )}
           {flow && <OutlookPanel me={me} round={p.round} over={p.phase === 'FINAL'} />}
           <News p={p} />
         </div>
@@ -152,7 +171,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
               ))}
           </nav>
           {tab === 'nation' && <NationTab p={p} me={me} />}
-          {tab === 'trade' && <TradeTab p={p} me={me} send={send} seated={seated} bots={bots} />}
+          {tab === 'trade' && <TradeTab p={p} me={me} send={send} seated={seated} bots={bots} preset={tradeWith} />}
           {tab === 'harbors' && <HarborsTab p={p} me={me} send={send} />}
           {/* Order screens stay mounted while another tab is open, so a half-made plan survives a look at the trade
               or harbor tabs. Each phase starts fresh (key), from the stock the player holds then. */}
@@ -423,11 +442,14 @@ function StockEditor({ value, onChange, max, label }: { value: Stock; onChange: 
   );
 }
 
-function TradeTab({ p, me, send, seated, bots }: { p: Projection; me: OwnNationView; send: Send; seated: NationId[]; bots: NationId[] }) {
+function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: OwnNationView; send: Send; seated: NationId[]; bots: NationId[]; preset?: { n: NationId; at: number } | null }) {
   const live = p.phase === 'DIPLOMACY';
   const auto = rulesFor(p.scenarioVersion).autoShipping;
   const others = NATIONS.filter((n) => n !== me.id);
-  const [cp, setCp] = useState<NationId | ''>('');
+  const [cp, setCp] = useState<NationId | ''>(preset?.n ?? '');
+  useEffect(() => {
+    if (preset) setCp(preset.n);
+  }, [preset]);
   const noPlayer = (n: NationId) => !seated.includes(n);
   const tag = (n: NationId) => (noPlayer(n) ? ' (no player)' : bots.includes(n) ? ' (computer)' : '');
   const [give, setGive] = useState<Stock>(ZERO);

@@ -10,6 +10,14 @@
   --warn: #9a6a10;
   --accent: #1d6a86;
   --me: var(--accent);
+  /* Board (Figma: Meridian Strait — Board, collection "Board") */
+  --sea-deep: #9fc3cc;
+  --sea-shallow: #c9dde1;
+  --land: #efe3c6;
+  --land-edge: #cdb98c;
+  --brass: #b48a3c;
+  --brass-light: #e7cf8f;
+  --damaged: #8a5a44;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
   --sans: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'SF Mono', Menlo, Consolas, monospace;
@@ -1411,4 +1419,201 @@ input {
 }
 .level-pick small {
   color: var(--ink-2);
+}
+
+/* Board map (Milestone 2, from the Figma design) */
+.board-row {
+  max-width: 1500px;
+  margin: 12px auto 0;
+  padding: 0 20px;
+}
+.board-map {
+  position: relative;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 5px 5px 0 var(--ink);
+  background: var(--sea-deep);
+}
+.board-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.board-svg .strait-name {
+  font: italic 700 14px 'Libre Baskerville', var(--serif);
+  letter-spacing: 0.12em;
+  fill: var(--ink-2);
+  opacity: 0.65;
+}
+.board-svg .plaque,
+.board-svg .harbor-piece {
+  cursor: pointer;
+  outline: none;
+}
+.board-svg .plaque:hover > rect:nth-child(2),
+.board-svg .plaque.selected > rect:nth-child(2),
+.board-svg .plaque:focus-visible > rect:nth-child(2) {
+  stroke-width: 3.5;
+}
+.board-svg .harbor-piece:hover circle:nth-of-type(1),
+.board-svg .harbor-piece:focus-visible circle:nth-of-type(1) {
+  filter: brightness(1.08);
+}
+.board-svg .plaque-name {
+  font: 700 13px 'Libre Baskerville', var(--serif);
+  fill: #fff;
+}
+.board-svg .you-tag {
+  font: 800 10px var(--sans);
+  fill: var(--ink);
+}
+.board-svg .plaque-label {
+  font: 700 10px var(--sans);
+  fill: var(--ink-2);
+}
+.board-svg .plaque-small {
+  font: 500 10px var(--sans);
+  fill: var(--ink-2);
+}
+.board-svg .plaque-strong {
+  font: 700 11px var(--sans);
+  fill: var(--ink);
+}
+.board-svg .plaque-tiny {
+  font: 700 9px var(--sans);
+  fill: var(--ink-2);
+  letter-spacing: 0.02em;
+}
+.board-svg .plaque-warn {
+  font: 700 10px var(--sans);
+  fill: var(--warn);
+}
+.board-svg .chip-n {
+  font: 800 13px var(--sans);
+  fill: var(--ink);
+}
+.board-svg .harbor-title {
+  font: 700 16px 'Libre Baskerville', var(--serif);
+  fill: var(--ink);
+}
+.board-svg .harbor-sub {
+  font: 600 10px var(--sans);
+  fill: var(--ink-2);
+}
+.board-svg .right-tag {
+  font: 800 9px var(--sans);
+  fill: #fff;
+}
+.board-svg .route-label {
+  font: 800 10px var(--sans);
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--sea-shallow);
+  stroke-width: 3px;
+}
+.board-svg .route-note {
+  font: 600 italic 11px var(--sans);
+  fill: var(--ink-2);
+}
+.board-svg image.invert {
+  filter: invert(1) brightness(2);
+}
+.action-card {
+  position: absolute;
+  top: 12px;
+  width: min(360px, 46%);
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.action-card.at-center,
+.action-card.at-right {
+  right: 12px;
+}
+.action-card.at-left {
+  left: 12px;
+}
+.card-inner > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px 8px;
+  background: var(--brass-light);
+  border-bottom: 1px solid var(--line);
+}
+.card-inner > header small {
+  display: block;
+  color: var(--ink-2);
+}
+.card-title {
+  font: 700 1.05rem 'Libre Baskerville', var(--serif);
+}
+.card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--line);
+}
+.card-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.card-row .cost {
+  color: var(--ok);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.card-row small {
+  color: var(--ink-2);
+}
+.card-row .why {
+  color: var(--warn);
+  font-weight: 600;
+}
+.card-row.blocked .cost {
+  color: var(--ink-2);
+}
+.card-row .bid {
+  display: flex;
+  gap: 4px;
+}
+.card-standing {
+  padding: 8px 12px;
+  background: #fff6dc;
+  font-size: 0.85rem;
+}
+.card-inner > footer {
+  padding: 7px 12px;
+  font-size: 0.75rem;
+  color: var(--ink-2);
+  background: var(--paper);
+}
+.card-inner .notice {
+  margin: 6px 12px;
+}
+@media (max-width: 760px) {
+  .action-card {
+    position: static;
+    width: auto;
+    margin: 8px;
+  }
+}
+@media (max-width: 760px) {
+  .board-row {
+    padding: 0 8px;
+  }
+  .board-map {
+    overflow-x: auto;
+  }
+  .board-svg {
+    min-width: 720px;
+  }
 }

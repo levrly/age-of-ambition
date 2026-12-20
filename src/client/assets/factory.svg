@@ -1,0 +1,20 @@
+<svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icons">
+<g id="Icon/Factory">
+<g id="smoke">
+<path id="Vector" d="M36 9C33 9 32 7 33 5C34 3 36 3 38 4C39 1 43 2 44 4C47 5 46 9 43 9H36Z" fill="#B6B7B6" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+</g>
+<g id="smokestack">
+<path id="Vector_2" d="M35 12H42L43 37H34L35 12Z" fill="#8A5A44" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+</g>
+<g id="factory">
+<path id="Vector_3" d="M4 25L16 17V25L28 17V25L40 17V25H44V43H4V25Z" fill="#8A5A44" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+<g id="windows">
+<path id="Vector_4" d="M9 30H15V37H9V30Z" fill="#E7CF8F" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+<path id="Vector_5" d="M21 30H27V37H21V30Z" fill="#E7CF8F" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+<path id="Vector_6" d="M33 30H39V37H33V30Z" fill="#E7CF8F" stroke-width="2" stroke-linejoin="round" stroke="#1B2230"/>
+</g>
+</g>
+</g>
+</g>
+</svg>
