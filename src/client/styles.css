@@ -1084,3 +1084,94 @@ li.warn,
 p.warn {
   color: var(--warn);
 }
+
+/* ---------------- Phones: keep the clock and Ready in reach ---------------- */
+.flowbar-short {
+  display: none;
+}
+select,
+input {
+  max-width: 100%;
+}
+.form-row {
+  flex-wrap: wrap;
+}
+.form-row > label {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 700px) {
+  .topbar {
+    position: static;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .brand h1 {
+    font-size: 1.15rem;
+  }
+  .brand small {
+    display: none;
+  }
+  .topbar .btn.small {
+    padding: 4px 8px;
+  }
+  .flowbar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    margin: 0;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    padding: 8px 10px;
+    gap: 10px;
+    flex-wrap: nowrap;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.08);
+  }
+  .flowbar .clock {
+    font-size: 1.3rem;
+    min-width: 64px;
+  }
+  .flowbar-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .flowbar-text b {
+    font-size: 1rem;
+  }
+  .flowbar-text .small:not(.flowbar-short) {
+    display: none;
+  }
+  .flowbar-text .flowbar-short {
+    display: block;
+  }
+  .flowbar-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .flowbar-actions .btn {
+    padding: 5px 10px;
+    font-size: 0.85rem;
+  }
+  /* Wide tables scroll inside their panel instead of pushing the page sideways. */
+  .panel {
+    overflow-x: auto;
+  }
+  table.grid {
+    font-size: 0.85rem;
+  }
+  table.grid td select {
+    max-width: 46vw;
+  }
+  /* Act first on a phone: the tabs come before the board and the news. */
+  .layout > .col-right {
+    order: -1;
+  }
+  .flowbar .notice {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 100%;
+  }
+}

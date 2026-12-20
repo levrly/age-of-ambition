@@ -79,6 +79,10 @@ export function FlowBar({ view, token, serverNow, me }: { view: RoomView; token:
       <ClockFace clock={view.clock} serverNow={serverNow} />
       <div className="flowbar-text">
         <b>{STAGE_LABEL[flow.stage]}</b>
+        <span className="flowbar-short muted small">
+          {iAmReady ? (waitingOn.length ? `Waiting for ${waitingOn.map((n) => SHORT[n]).join(', ')}` : 'Everyone is ready') : `${flow.ready.length} of ${humans.length} ready`}
+          {closable && ' · time is up'}
+        </span>
         <span className="muted small">
           {iAmReady
             ? waitingOn.length

@@ -445,7 +445,7 @@ function TradeTab({ p, me, send, seated, bots }: { p: Projection; me: OwnNationV
             )}
           </div>
           <p className="muted small">
-            {auto && !carrier && units > 0 ? `Uses ${units} unit${units === 1 ? '' : 's'} of shipping: the nation sending goods carries what it can, the other side the rest. Name a third nation (with a fee) only if you both run out.` : `Uses ${units} unit${units === 1 ? '' : 's'} of the carrier's capacity.`} Nothing is reserved until every party{third ? ' and the carrier' : ''} accepts; then it locks and settles when diplomacy closes. Incoming goods can't be pledged
+            {auto && !carrier && units > 0 ? `Uses ${units} unit${units === 1 ? '' : 's'} of shipping: the nation sending goods carries what it can, the other side the rest. Name a third nation (with a fee) only if you both run out.` : `Uses ${units} unit${units === 1 ? '' : 's'} of the carrier's capacity.`} Nothing is reserved until every party{third ? ' and the carrier' : ''} accepts; then it locks and is delivered when this phase ends. Incoming goods can't be pledged
             this phase.
           </p>
           {problems.map((x) => (

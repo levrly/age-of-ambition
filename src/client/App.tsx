@@ -129,7 +129,7 @@ function Join({ onJoined, message }: { onJoined: (s: Session) => void; message: 
               <button key={n} className={`pick ${nation === n ? 'on' : ''}`} style={{ ['--c' as string]: COLOR[n] }} disabled={!selectable} onClick={() => setNation(n)}>
                 <b>{S.nations[n].name}</b>
                 <span>{PROFILE[n]}</span>
-                <small>{taken ? 'taken' : bot ? 'open · the computer plays it until you join' : 'open'}</small>
+                <small>{taken ? 'taken' : bot ? 'open · computer for now' : 'open'}</small>
               </button>
             );
           })}
