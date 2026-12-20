@@ -19,8 +19,9 @@ const NEXT_LABEL: Record<string, string> = {
   FINAL: 'Campaign over',
 };
 
-function missing(game: Game, kind: 'domestic' | 'military' | 'investment', submitted: NationId[]) {
-  return NATIONS.filter((n) => !submitted.includes(n) && (kind !== 'military' || game.nations[n].groups.some((g) => g.upkeepPaidRound === game.round)));
+/** Seated nations that have not submitted. Nations nobody is playing always take the B12 default, so they are not listed. */
+function missing(game: Game, kind: 'domestic' | 'military' | 'investment', submitted: NationId[], seated: NationId[]) {
+  return NATIONS.filter((n) => seated.includes(n) && !submitted.includes(n) && (kind !== 'military' || game.nations[n].groups.some((g) => g.upkeepPaidRound === game.round)));
 }
 
 export function FacilitatorView({ session, view, send, serverNow, offline, onLeave }: { session: Extract<Session, { kind: 'facilitator' }>; view: RoomView; send: Send; serverNow: () => number; offline: boolean; onLeave: () => void }) {
@@ -34,14 +35,15 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
   const post = (path: string, body: unknown) => api(path, session.token, body).catch((e: Error) => setMsg({ kind: 'err', text: e.message }));
   const label = p.round === 5 && p.phase === 'RESOLUTION' ? 'Reveal final scores' : NEXT_LABEL[p.phase]!;
 
+  const seated = view.seats.filter((s) => s.claimed).map((s) => s.nation);
   const waiting: string[] = [];
   if (p.phase === 'DOMESTIC') {
-    const m = missing(g, 'domestic', sub.domestic);
+    const m = missing(g, 'domestic', sub.domestic, seated);
     if (m.length) waiting.push(`Domestic orders missing: ${m.map((n) => SHORT[n]).join(', ')}. They will run as many factories as inputs allow and sell no grain (B12).`);
   }
   if (p.phase === 'ORDERS') {
-    const m = missing(g, 'military', sub.military);
-    const i = missing(g, 'investment', sub.investment);
+    const m = missing(g, 'military', sub.military, seated);
+    const i = missing(g, 'investment', sub.investment, seated);
     if (m.length) waiting.push(`Military orders missing: ${m.map((n) => SHORT[n]).join(', ')}. Their groups hold (B12).`);
     if (i.length) waiting.push(`Investment orders missing: ${i.map((n) => SHORT[n]).join(', ')}. They build nothing (B12).`);
   }
@@ -49,7 +51,7 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
     const open = g.trades.filter((t) => t.round === g.round && t.status === 'PROPOSED');
     if (open.length) waiting.push(`${open.length} trade proposal${open.length > 1 ? 's are' : ' is'} still unlocked and will expire.`);
   }
-  const offlineSeats = view.seats.filter((s) => !s.connected).map((s) => SHORT[s.nation]);
+  const offlineSeats = view.seats.filter((s) => s.claimed && !s.connected).map((s) => SHORT[s.nation]);
 
   const advance = async () => {
     setConfirming(false);

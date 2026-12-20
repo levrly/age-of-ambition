@@ -305,11 +305,11 @@ function TradeCard({ t, me, send, live }: { t: Trade; me: NationId; send: Send; 
             </ActionButton>
           )}
           {t.status === 'LOCKED' && !t.cancelVotes.includes(me) && (
-            <ActionButton kind="ghost" onClick={async () => show(await send('VOTE_CANCEL_TRADE', { tradeId: t.id }), 'Cancel vote recorded')}>
-              Vote to cancel
+            <ActionButton kind="ghost" onClick={async () => show(await send('VOTE_CANCEL_TRADE', { tradeId: t.id }), 'You asked to cancel. It is cancelled only if the others ask too.')}>
+              Ask to cancel
             </ActionButton>
           )}
-          {t.status === 'LOCKED' && <small className="muted">Locked: settles at phase close. Cancelling needs every party{t.carrier && !t.parties.includes(t.carrier) ? ' and the carrier' : ''}.</small>}
+          {t.status === 'LOCKED' && <small className="muted">✓ Agreed. It is delivered when Diplomacy closes; nothing more to do. It is cancelled only if every party{t.carrier && !t.parties.includes(t.carrier) ? ' and the carrier' : ''} asks to cancel.</small>}
         </div>
       )}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
@@ -450,7 +450,7 @@ function TradeTab({ p, me, send, seated }: { p: Projection; me: OwnNationView; s
         </Panel>
       )}
       {locked.length > 0 && (
-        <Panel title="Locked: settle at phase close">
+        <Panel title="Agreed: delivered when Diplomacy closes">
           {locked.map((t) => (
             <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} />
           ))}
@@ -654,25 +654,6 @@ function DomesticTab({ p, me, send, token }: { p: Projection; me: OwnNationView;
           </label>
         </div>
       </Panel>
-      <Panel title="Payment order" aside={<small className="muted">costs are paid top to bottom; payment stops at the first item you can't afford</small>}>
-        <ol className="priority">
-          {priority.map((t, i) => (
-            <li key={tokenKey(t)} className={relevant(t) ? '' : 'muted'}>
-              <span>{tokenLabel(t)}</span>
-              {live && (
-                <span>
-                  <button className="btn ghost small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="move up">
-                    ↑
-                  </button>
-                  <button className="btn ghost small" disabled={i === priority.length - 1} onClick={() => move(i, 1)} aria-label="move down">
-                    ↓
-                  </button>
-                </span>
-              )}
-            </li>
-          ))}
-        </ol>
-      </Panel>
       {live && (
         <Panel title="Exact result if the phase closed now" aside={<small className="muted">computed by the rules engine</small>}>
           {preview?.ok && L ? (
@@ -700,6 +681,28 @@ function DomesticTab({ p, me, send, token }: { p: Projection; me: OwnNationView;
           )}
         </Panel>
       )}
+      <details className="advanced">
+        <summary>Advanced: which costs to pay first if you run short of capital</summary>
+      <Panel title="Payment order" aside={<small className="muted">costs are paid top to bottom; payment stops at the first item you can't afford</small>}>
+        <ol className="priority">
+          {priority.map((t, i) => (
+            <li key={tokenKey(t)} className={relevant(t) ? '' : 'muted'}>
+              <span>{tokenLabel(t)}</span>
+              {live && (
+                <span>
+                  <button className="btn ghost small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="move up">
+                    ↑
+                  </button>
+                  <button className="btn ghost small" disabled={i === priority.length - 1} onClick={() => move(i, 1)} aria-label="move down">
+                    ↓
+                  </button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </Panel>
+      </details>
       {live && (
         <div className="submit-bar">
           <ActionButton onClick={async () => show(await send('SUBMIT_DOMESTIC_ORDERS', orders), 'Domestic orders submitted. You can change them until the phase closes.')}>{submitted ? 'Update domestic orders' : 'Submit domestic orders'}</ActionButton>

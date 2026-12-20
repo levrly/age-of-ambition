@@ -112,7 +112,7 @@ export function ClockFace({ clock, serverNow }: { clock: Clock; serverNow: () =>
   return (
     <div className={`clock ${clock.running ? 'running' : 'stopped'} ${left === 0 ? 'zero' : left <= 30 ? 'low' : ''}`} title="Phase timer. The facilitator closes each phase.">
       {mm}:{ss}
-      <small>{clock.running ? (left === 0 ? 'time' : 'left') : 'paused'}</small>
+      <small>{clock.running ? (left === 0 ? 'time up' : 'left') : left === 0 ? 'time up' : 'timer off'}</small>
     </div>
   );
 }

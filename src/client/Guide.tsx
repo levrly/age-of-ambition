@@ -81,6 +81,9 @@ export function WhatNow({ p, me, seated, goTo }: { p: Projection; me: OwnNationV
     case 'ORDERS':
       title = 'Orders: build, and move your army';
       steps = [
+        a.iron === 0
+          ? `You have ${a.capital} capital and no iron free. Every build needs iron, so you can't build this round unless you traded for some.`
+          : `You have ${a.capital} capital and ${a.iron} iron free to build with.`,
         <>
           In {link('orders', 'Orders')}, build things that start working next round. A farm costs {I.farm.capital} capital + {I.farm.iron} iron, a factory {I.factory.capital} + {I.factory.iron}, extra shipping {I.merchant.capital} + {I.merchant.iron}, a task group {I.group.capital} + {I.group.iron}.
         </>,
