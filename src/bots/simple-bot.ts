@@ -211,7 +211,9 @@ function domestic(p: Projection): CommandBody {
       const needF = fuel >= 1 ? 0 : 1;
       const cost = needI * price.iron + needF * price.fuel;
       if (cost === 0) continue;
-      const worth = needI + needF === 1 || cash - cost >= 12;
+      // One missing input: +2 capital. Both: -1 capital but +4 points of used infrastructure, worth it in scored rounds.
+      const scored = (S.scoring.sustainedRounds as readonly number[]).includes(p.round);
+      const worth = needI + needF === 1 || scored || cash - cost >= 12;
       if (!worth || cash - cost < upkeepReserve) break;
       marketBuy.iron += needI;
       marketBuy.fuel += needF;

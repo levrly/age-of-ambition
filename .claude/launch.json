@@ -57,6 +57,49 @@
         "--new"
       ],
       "port": 5180
+    },
+    {
+      "name": "room-v02-check",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "scripts/room.ts",
+        "--port",
+        "5181",
+        "--save",
+        ".room/v02-check.json",
+        "--new"
+      ],
+      "port": 5181
+    },
+    {
+      "name": "room-playtest-2",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "scripts/room.ts",
+        "--port",
+        "5174",
+        "--lan",
+        "--save",
+        ".room/playtest-2.json",
+        "--new"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "room-playtest-2-resume",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "scripts/room.ts",
+        "--port",
+        "5174",
+        "--lan",
+        "--save",
+        ".room/playtest-2.json"
+      ],
+      "port": 5174
     }
   ]
 }

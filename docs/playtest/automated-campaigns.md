@@ -11,58 +11,58 @@ dead ends and check that each nation has real economic decisions; they say nothi
 
 | Measure | Meridian Strait v0.1 (original) | Meridian Strait v0.2 (playtest 2) |
 | --- | ---: | ---: |
-| Trades proposed per game | 32.5 | 32.9 |
-| Trades completed per game | 14.4 | 15.8 |
-| Share of proposals completed | 44% | 48% |
-| Accepted, then refused by the engine: no shipping | 4.0 | 1.6 |
-| Accepted, then refused by the engine: goods or money gone | 0.0 | 0.0 |
-| Declined: terms not worth it | 16.6 | 16.3 |
-| Declined: not enough goods or money | 0.4 | 0.4 |
+| Trades proposed per game | 28.3 | 28.4 |
+| Trades completed per game | 15.4 | 16.3 |
+| Share of proposals completed | 54% | 58% |
+| Accepted, then refused by the engine: no shipping | 5.3 | 3.5 |
+| Accepted, then refused by the engine: goods or money gone | 1.6 | 1.4 |
+| Declined: terms not worth it | 9.9 | 9.7 |
+| Declined: not enough goods or money | 1.2 | 1.1 |
 | Declined: no free shipping (as carrier) | 0.0 | 0.0 |
-| Lapsed unanswered | 1.1 | 0.5 |
-| Factory use (runs / factory-rounds owned) | 87% | 99% |
-| Rounds with owned factories all idle | 12% | 1% |
-| ...of which no way to get inputs (input-locked) | 12% | 0% |
-| Builds per game | 9.2 | 9.7 |
-|   factory | 2.5 | 2.7 |
+| Lapsed unanswered | 1.7 | 1.3 |
+| Factory use (runs / factory-rounds owned) | 88% | 99% |
+| Rounds with owned factories all idle | 11% | 1% |
+| ...of which no way to get inputs (input-locked) | 11% | 0% |
+| Builds per game | 9.4 | 9.7 |
+|   factory | 2.4 | 2.5 |
 |   farm | 0.0 | 0.0 |
-|   mine | 3.0 | 2.9 |
-|   well | 1.6 | 1.9 |
+|   mine | 2.9 | 2.9 |
+|   well | 1.9 | 2.1 |
 |   merchant | 0.0 | 0.0 |
-|   group | 2.0 | 2.1 |
-| Market: units bought per game | 0.0 | 2.0 |
-| Market: capital spent per game | 0.0 | 5.9 |
-| Market: iron+fuel units sold per game | 0.0 | 8.9 |
-| Market dependency (bought inputs / inputs used by factories) | 0% | 5% |
-| Unused goods held at the end, per nation | 8.9 | 5.5 |
-| Peak unused goods held by one nation | 30 | 14 |
-| Games with at least one attack | 10% | 16% |
-| Attacks per game | 0.1 | 0.2 |
-| Harbors captured per game | 0.1 | 0.2 |
-| Harbor agreements bought per game | 4.4 | 4.4 |
-| Passive nation-rounds (food income only) | 6% | 3% |
-| Games with a soft lock (a nation passive 2 rounds running) | 17% | 8% |
+|   group | 2.1 | 2.1 |
+| Market: units bought per game | 0.0 | 1.8 |
+| Market: capital spent per game | 0.0 | 5.5 |
+| Market: iron+fuel units sold per game | 0.0 | 7.3 |
+| Market dependency (bought inputs / inputs used by factories) | 0% | 4% |
+| Unused goods held at the end, per nation | 8.9 | 6.2 |
+| Peak unused goods held by one nation | 30 | 13 |
+| Games with at least one attack | 20% | 20% |
+| Attacks per game | 0.2 | 0.2 |
+| Harbors captured per game | 0.2 | 0.2 |
+| Harbor agreements bought per game | 4.5 | 4.6 |
+| Passive nation-rounds (food income only) | 5% | 3% |
+| Games with a soft lock (a nation passive 2 rounds running) | 10% | 7% |
 | Bot commands the engine refused (other) | 0.0 | 0.0 |
 
 ## By nation
 
 | Nation | Avg score | Win share | Avg net income / round | Factory runs / round | Trades / round | Market units / round | Passive rounds | Soft-locked games |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| IRON (v0.1) | 46.1 | 37% | 6.0 | 1.3 | 1.3 | 0.0 | 1% | 1% |
-| IRON (v0.2) | 52.2 | 38% | 7.1 | 1.5 | 1.4 | 0.1 | 0% | 0% |
-| MERIDIAN (v0.1) | 42.2 | 18% | 4.5 | 1.8 | 1.9 | 0.0 | 5% | 6% |
-| MERIDIAN (v0.2) | 43.5 | 6% | 4.8 | 2.1 | 2.0 | 0.3 | 0% | 0% |
-| CONTINENTAL (v0.1) | 42.0 | 28% | 4.6 | 0.5 | 0.7 | 0.0 | 15% | 12% |
-| CONTINENTAL (v0.2) | 44.9 | 20% | 4.8 | 0.6 | 0.8 | 0.3 | 11% | 8% |
-| AZHAR (v0.1) | 45.2 | 17% | 5.2 | 0.1 | 1.9 | 0.0 | 1% | 0% |
-| AZHAR (v0.2) | 53.3 | 36% | 6.3 | 0.2 | 2.1 | 1.5 | 0% | 0% |
+| IRON (v0.1) | 46.4 | 33% | 5.9 | 1.3 | 1.4 | 0.0 | 0% | 0% |
+| IRON (v0.2) | 51.2 | 37% | 6.6 | 1.5 | 1.5 | 0.1 | 0% | 0% |
+| MERIDIAN (v0.1) | 42.1 | 14% | 3.6 | 1.9 | 2.1 | 0.0 | 4% | 3% |
+| MERIDIAN (v0.2) | 43.0 | 4% | 3.9 | 2.1 | 2.2 | 0.2 | 1% | 1% |
+| CONTINENTAL (v0.1) | 44.4 | 34% | 5.1 | 0.5 | 0.7 | 0.0 | 14% | 8% |
+| CONTINENTAL (v0.2) | 46.1 | 24% | 5.2 | 0.6 | 0.7 | 0.1 | 12% | 6% |
+| AZHAR (v0.1) | 45.6 | 19% | 6.0 | 0.0 | 1.9 | 0.0 | 4% | 0% |
+| AZHAR (v0.2) | 53.9 | 36% | 6.9 | 0.1 | 2.1 | 1.3 | 0% | 0% |
 
 ## Every refused bot command (totals over all games)
 
 | Command: reason | Meridian Strait v0.1 (original) | Meridian Strait v0.2 (playtest 2) |
 | --- | ---: | ---: |
-| ACCEPT_TRADE:INSUFFICIENT_AVAILABLE | 4 | 6 |
-| ACCEPT_TRADE:INSUFFICIENT_CAPACITY | 791 | 314 |
+| ACCEPT_TRADE:INSUFFICIENT_AVAILABLE | 310 | 285 |
+| ACCEPT_TRADE:INSUFFICIENT_CAPACITY | 1062 | 703 |
 
 ## Definitions
 

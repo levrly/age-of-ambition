@@ -2,10 +2,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { DomesticPreview, OwnNationView, Projection } from '../engine/projection.js';
 import type { BuildKind, DomesticOrders, GameEvent, GroupAssignment, HarborId, NationId, PaymentToken, Stock, Tier, Trade } from '../engine/types.js';
-import type { RoomView } from '../server/protocol.js';
+import type { RoomView, SeatFlow } from '../server/protocol.js';
 import { BUILD_KINDS, MERIDIAN_STRAIT_V0_1 as S, TIERS } from '../scenario/meridian-strait.v0_1.js';
+import { rulesFor } from '../scenario/rulesets.js';
 import { api, type CommandOutcome, type Session } from './api.js';
 import { Board } from './Board.js';
+import { FlowBar, FlowWhatNow, OutlookPanel, StageTrack } from './Flow.js';
 import { HowToPlayButton, WhatNow } from './Guide.js';
 import {
   ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
@@ -17,6 +19,8 @@ type Tab = 'nation' | 'trade' | 'harbors' | 'domestic' | 'orders' | 'final';
 
 const ZERO: Stock = { capital: 0, grain: 0, iron: 0, fuel: 0 };
 const TAB_FOR_PHASE: Record<string, Tab> = { BRIEFING: 'nation', DIPLOMACY: 'trade', DOMESTIC: 'domestic', ORDERS: 'orders', RESOLUTION: 'nation', FINAL: 'final' };
+/** v0.2: the Orders phase covers the engine's DOMESTIC step, so its tab opens then. */
+const FLOW_TAB_FOR_PHASE: Record<string, Tab> = { BRIEFING: 'nation', DIPLOMACY: 'trade', DOMESTIC: 'orders', ORDERS: 'orders', RESOLUTION: 'nation', FINAL: 'final' };
 
 function useOutcome() {
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -27,20 +31,25 @@ function useOutcome() {
 export function SeatView({ session, view, send, serverNow, offline, onLeave }: { session: Extract<Session, { kind: 'seat' }>; view: RoomView; send: Send; serverNow: () => number; offline: boolean; onLeave: () => void }) {
   const p = view.projection;
   const me = p.me!;
-  const [tab, setTab] = useState<Tab>(TAB_FOR_PHASE[p.phase] ?? 'nation');
-  useEffect(() => setTab(TAB_FOR_PHASE[p.phase] ?? 'nation'), [p.phase, p.round]);
+  const flow = view.flow;
+  const tabFor = (ph: string) => (flow ? FLOW_TAB_FOR_PHASE : TAB_FOR_PHASE)[ph] ?? 'nation';
+  const [tab, setTab] = useState<Tab>(tabFor(p.phase));
+  useEffect(() => setTab(tabFor(p.phase)), [p.phase, p.round]);
   const [showCode, setShowCode] = useState(false);
-  const seated = view.seats.filter((x) => x.claimed).map((x) => x.nation);
+  // Nations someone (a person, or in v0.2 the computer) is playing.
+  const seated = view.seats.filter((x) => x.claimed || x.bot).map((x) => x.nation);
+  const bots = view.seats.filter((x) => x.bot).map((x) => x.nation);
 
   const tabs: [Tab, string, boolean][] = [
     ['nation', 'Nation', true],
     ['trade', 'Trade', true],
     ['harbors', 'Harbors', true],
-    ['domestic', 'Domestic', true],
+    ['domestic', 'Domestic', !flow],
     ['orders', 'Orders', true],
     ['final', 'Final scores', p.phase === 'FINAL'],
   ];
-  const active = (t: Tab) => (t === 'trade' || t === 'harbors' ? p.phase === 'DIPLOMACY' : t === 'domestic' ? p.phase === 'DOMESTIC' : t === 'orders' ? p.phase === 'ORDERS' : false);
+  const active = (t: Tab) =>
+    t === 'trade' || t === 'harbors' ? p.phase === 'DIPLOMACY' : t === 'domestic' ? p.phase === 'DOMESTIC' : t === 'orders' ? p.phase === (flow ? 'DOMESTIC' : 'ORDERS') : false;
 
   return (
     <div className="app seat" style={{ ['--me' as string]: COLOR[me.id] }}>
@@ -52,10 +61,10 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
             <small>Meridian Strait · private seat</small>
           </div>
         </div>
-        <PhaseTrack round={p.round} phase={p.phase} />
-        <ClockFace clock={view.clock} serverNow={serverNow} />
+        {flow ? <StageTrack round={p.round} stage={flow.stage} /> : <PhaseTrack round={p.round} phase={p.phase} />}
+        {!flow && <ClockFace clock={view.clock} serverNow={serverNow} />}
         <div className="seatmeta">
-          <HowToPlayButton />
+          <HowToPlayButton rules={p.scenarioVersion} />
           <button className="btn ghost small" onClick={() => setShowCode((s) => !s)}>
             {showCode ? session.rejoinCode : 'Rejoin code'}
           </button>
@@ -71,13 +80,21 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
       </header>
       {view.paused && <div className="banner warn">The facilitator has paused the game. Actions are on hold.</div>}
       {offline && <div className="banner err">Connection lost. Retrying…</div>}
-      <WhatNow p={p} me={me} seated={seated} goTo={setTab} />
+      {flow ? (
+        <>
+          <FlowBar view={view} token={session.token} serverNow={serverNow} me={me.id} />
+          <FlowWhatNow view={view} me={me} goTo={setTab} />
+        </>
+      ) : (
+        <WhatNow p={p} me={me} seated={seated} goTo={setTab} />
+      )}
 
       <main className="layout">
         <div className="col-left">
           <Panel title="The board">
             <Board p={p} me={me.id} />
           </Panel>
+          {flow && <OutlookPanel me={me} round={p.round} />}
           <News p={p} />
         </div>
         <div className="col-right">
@@ -92,10 +109,10 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
               ))}
           </nav>
           {tab === 'nation' && <NationTab p={p} me={me} />}
-          {tab === 'trade' && <TradeTab p={p} me={me} send={send} seated={seated} />}
+          {tab === 'trade' && <TradeTab p={p} me={me} send={send} seated={seated} bots={bots} />}
           {tab === 'harbors' && <HarborsTab p={p} me={me} send={send} />}
           {tab === 'domestic' && <DomesticTab p={p} me={me} send={send} token={session.token} />}
-          {tab === 'orders' && <OrdersTab p={p} me={me} send={send} />}
+          {tab === 'orders' && (flow ? <OrdersStage p={p} me={me} send={send} token={session.token} seatFlow={view.seatFlow} /> : <OrdersTab p={p} me={me} send={send} />)}
           {tab === 'final' && p.final && <FinalTab p={p} me={me.id} />}
         </div>
       </main>
@@ -158,7 +175,7 @@ function NationTab({ p, me }: { p: Projection; me: OwnNationView }) {
         </table>
       </Panel>
 
-      <Panel title="This round's outlook" aside={<small className="muted">estimates from current stores</small>}>
+      {!me.outlook && <Panel title="This round's outlook" aside={<small className="muted">estimates from current stores</small>}>
         <ul className="facts">
           <li>
             Food: eat {Math.min(2, me.inventory.grain)} grain → <b>+{Math.min(2, me.inventory.grain)}</b> capital
@@ -178,7 +195,7 @@ function NationTab({ p, me }: { p: Projection; me: OwnNationView }) {
           {pending.length > 0 && <li>Building: {pending.map((a) => `${a.kind} (active round ${a.activatesRound})`).join(', ')}</li>}
           {r === S.rounds && <li className="warn">Final round: anything built now never activates.</li>}
         </ul>
-      </Panel>
+      </Panel>}
 
       <Panel title="Assets">
         <div className="assets">
@@ -276,6 +293,10 @@ function TradeCard({ t, me, send, live }: { t: Trade; me: NationId; send: Send; 
               Carried by {SHORT[t.carrier]} ({t.units} unit{t.units === 1 ? '' : 's'} of capacity)
               {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${SHORT[t.feePayer]}`}
             </>
+          ) : t.carriage ? (
+            <>Shipping: {t.carriage.map((c) => `${SHORT[c.nation]} ${c.units}`).join(', ')} unit{t.units === 1 ? '' : 's'}</>
+          ) : t.autoShip ? (
+            <>Shipping picked when it locks: {t.units} unit{t.units === 1 ? '' : 's'}, sender first, then receiver</>
           ) : (
             'Capital only; no shipping needed'
           )}
@@ -309,7 +330,7 @@ function TradeCard({ t, me, send, live }: { t: Trade; me: NationId; send: Send; 
               Ask to cancel
             </ActionButton>
           )}
-          {t.status === 'LOCKED' && <small className="muted">✓ Agreed. It is delivered when Diplomacy closes; nothing more to do. It is cancelled only if every party{t.carrier && !t.parties.includes(t.carrier) ? ' and the carrier' : ''} asks to cancel.</small>}
+          {t.status === 'LOCKED' && <small className="muted">✓ Agreed. It is delivered when this phase ends; nothing more to do. It is cancelled only if every party{t.carrier && !t.parties.includes(t.carrier) ? ' and the carrier' : ''} asks to cancel.</small>}
         </div>
       )}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
@@ -334,12 +355,13 @@ function StockEditor({ value, onChange, max, label }: { value: Stock; onChange: 
   );
 }
 
-function TradeTab({ p, me, send, seated }: { p: Projection; me: OwnNationView; send: Send; seated: NationId[] }) {
+function TradeTab({ p, me, send, seated, bots }: { p: Projection; me: OwnNationView; send: Send; seated: NationId[]; bots: NationId[] }) {
   const live = p.phase === 'DIPLOMACY';
+  const auto = rulesFor(p.scenarioVersion).autoShipping;
   const others = NATIONS.filter((n) => n !== me.id);
   const [cp, setCp] = useState<NationId | ''>('');
   const noPlayer = (n: NationId) => !seated.includes(n);
-  const tag = (n: NationId) => (noPlayer(n) ? ' (no player)' : '');
+  const tag = (n: NationId) => (noPlayer(n) ? ' (no player)' : bots.includes(n) ? ' (computer)' : '');
   const [give, setGive] = useState<Stock>(ZERO);
   const [receive, setReceive] = useState<Stock>(ZERO);
   const [carrier, setCarrier] = useState<NationId | ''>('');
@@ -353,7 +375,7 @@ function TradeTab({ p, me, send, seated }: { p: Projection; me: OwnNationView; s
   if (!cp) problems.push('Choose who to trade with.');
   if (cp && noPlayer(cp)) problems.push(`Nobody is playing ${SHORT[cp]}, so they can never accept.`);
   if (third && noPlayer(carrier)) problems.push(`Nobody is playing ${SHORT[carrier]}, so they can never agree to carry it.`);
-  if (units > 0 && !carrier) problems.push('Goods must have one carrier.');
+  if (units > 0 && !carrier && !auto) problems.push('Goods must have one carrier.');
   if (carrier === me.id && units > me.shipping.available) problems.push(`You have ${me.shipping.available} free shipping capacity; this needs ${units}.`);
   if (fee > 0 && !carrier) problems.push('A fee needs a carrier.');
   if (fee > 0 && feePayer === carrier) problems.push('The carrier cannot pay its own fee.');
@@ -400,7 +422,7 @@ function TradeTab({ p, me, send, seated }: { p: Projection; me: OwnNationView; s
             <label>
               Carrier
               <select value={carrier} onChange={(e) => setCarrier(e.target.value as NationId | '')}>
-                <option value="">{units > 0 ? '— choose —' : 'none (capital only)'}</option>
+                <option value="">{units === 0 ? 'none (capital only)' : auto ? 'Automatic: sender first, then receiver' : '— choose —'}</option>
                 {NATIONS.map((n) => (
                   <option key={n} value={n}>
                     {n === me.id ? `You (${me.shipping.available} free)` : n === cp ? `${SHORT[n]} (counterparty)` : `${SHORT[n]} (third party, must agree)${tag(n)}`}
@@ -423,7 +445,7 @@ function TradeTab({ p, me, send, seated }: { p: Projection; me: OwnNationView; s
             )}
           </div>
           <p className="muted small">
-            Uses {units} unit{units === 1 ? '' : 's'} of the carrier's capacity. Nothing is reserved until every party{third ? ' and the carrier' : ''} accepts; then it locks and settles when diplomacy closes. Incoming goods can't be pledged
+            {auto && !carrier && units > 0 ? `Uses ${units} unit${units === 1 ? '' : 's'} of shipping: the nation sending goods carries what it can, the other side the rest. Name a third nation (with a fee) only if you both run out.` : `Uses ${units} unit${units === 1 ? '' : 's'} of the carrier's capacity.`} Nothing is reserved until every party{third ? ' and the carrier' : ''} accepts; then it locks and settles when diplomacy closes. Incoming goods can't be pledged
             this phase.
           </p>
           {problems.map((x) => (
@@ -450,7 +472,7 @@ function TradeTab({ p, me, send, seated }: { p: Projection; me: OwnNationView; s
         </Panel>
       )}
       {locked.length > 0 && (
-        <Panel title="Agreed: delivered when Diplomacy closes">
+        <Panel title="Agreed: delivered when this phase ends">
           {locked.map((t) => (
             <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} />
           ))}
@@ -600,20 +622,38 @@ function tokenLabel(t: PaymentToken) {
   return `Occupation fee, ${harborName(t.harbor)} (2)`;
 }
 
-function DomesticTab({ p, me, send, token }: { p: Projection; me: OwnNationView; send: Send; token: string }) {
+type Goods3 = { grain: number; iron: number; fuel: number };
+
+function DomesticTab({ p, me, send, token, onDraft }: { p: Projection; me: OwnNationView; send: Send; token: string; onDraft?: (o: DomesticOrders, preview: DomesticPreview | null) => void }) {
   const live = p.phase === 'DOMESTIC';
-  const maxF = Math.min(me.assets.factory, me.inventory.iron, me.inventory.fuel);
-  const surplus = me.inventory.grain - Math.min(2, me.inventory.grain);
-  const maxPairs = Math.floor(surplus / 2);
+  const market = rulesFor(p.scenarioVersion).market;
   const submitted = me.orders.domestic;
-  const [factories, setFactories] = useState(submitted?.factoriesToRun ?? maxF);
+  const [buy, setBuy] = useState<Goods3>({ grain: 0, iron: 0, fuel: 0, ...submitted?.marketBuy });
+  const [sellLots, setSellLots] = useState<{ iron: number; fuel: number }>({ iron: 0, fuel: 0, ...submitted?.marketSellLots });
+  const maxF = Math.min(me.assets.factory, me.inventory.iron + buy.iron, me.inventory.fuel + buy.fuel);
+  const grainHeld = me.inventory.grain + buy.grain;
+  const surplus = grainHeld - Math.min(2, grainHeld);
+  const maxPairs = Math.floor(surplus / 2);
+  const [factories, setFactories] = useState(submitted?.factoriesToRun ?? Math.min(me.assets.factory, me.inventory.iron, me.inventory.fuel));
   const [pairs, setPairs] = useState(submitted?.grainPairsToSell ?? 0);
   const [priority, setPriority] = useState<PaymentToken[]>(submitted?.paymentPriority ?? DEFAULT_PRIORITY);
   const [preview, setPreview] = useState<DomesticPreview | null>(null);
   const { msg, show } = useOutcome();
   const relevant = (t: PaymentToken) =>
     t.kind === 'HOME_GROUPS' ? me.groups.some((g) => g.location === 'HOME') : t.kind === 'HARBOR_GROUPS' ? me.groups.some((g) => g.location === t.harbor) : p.harbors[t.harbor].control === me.id;
-  const orders: DomesticOrders = useMemo(() => ({ factoriesToRun: factories, grainPairsToSell: pairs, paymentPriority: priority }), [factories, pairs, priority]);
+  const runF = Math.min(factories, maxF);
+  const buyCost = market ? buy.grain * market.buyPrice.grain + buy.iron * market.buyPrice.iron + buy.fuel * market.buyPrice.fuel : 0;
+  const lotMax = (k: 'iron' | 'fuel') => (market ? Math.max(0, Math.floor((me.inventory[k] + buy[k] - runF) / market.sellLot[k])) : 0);
+  const orders: DomesticOrders = useMemo(
+    () => ({
+      factoriesToRun: runF,
+      grainPairsToSell: Math.min(pairs, maxPairs),
+      paymentPriority: priority,
+      ...(market ? { marketBuy: buy, marketSellLots: { iron: Math.min(sellLots.iron, lotMax('iron')), fuel: Math.min(sellLots.fuel, lotMax('fuel')) } } : {}),
+    }),
+    [runF, pairs, maxPairs, priority, buy, sellLots, market],
+  );
+  useEffect(() => onDraft?.(orders, preview), [orders, preview]);
 
   useEffect(() => {
     if (!live) return;
@@ -636,11 +676,49 @@ function DomesticTab({ p, me, send, token }: { p: Projection; me: OwnNationView;
   return (
     <div className="stack">
       {!live && <Notice kind="info">Domestic orders are given during the Domestic phase.</Notice>}
+      {market && (
+        <Panel title="Outside market" aside={<small className="muted">always available · trading with players is cheaper</small>}>
+          <table className="grid compact">
+            <thead>
+              <tr>
+                <th />
+                <th>Buy (capital each)</th>
+                <th>Sell</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(['iron', 'fuel', 'grain'] as const).map((k) => (
+                <tr key={k}>
+                  <th className={`res-${k}`}>
+                    {RES_GLYPH[k]} {RES_LABEL[k]}
+                  </th>
+                  <td>
+                    <Stepper value={buy[k]} onChange={(v) => setBuy({ ...buy, [k]: v })} label={`buy ${k}`} disabled={!live} /> <small className="muted">at {market.buyPrice[k]}</small>
+                  </td>
+                  <td>
+                    {k === 'grain' ? (
+                      <small className="muted">below: 2 grain → 1 capital</small>
+                    ) : (
+                      <>
+                        <Stepper value={Math.min(sellLots[k], lotMax(k))} max={lotMax(k)} onChange={(v) => setSellLots({ ...sellLots, [k]: v })} label={`sell ${k} lots`} disabled={!live} />{' '}
+                        <small className="muted">lots of {market.sellLot[k]} → 1 capital each</small>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className={buyCost > me.available.capital ? 'err' : 'muted'}>
+            Buying costs {buyCost} capital of your {me.available.capital}. Bought goods arrive before your people eat and your factories run.
+          </p>
+        </Panel>
+      )}
       <Panel title="Factories and grain">
         <div className="form-row">
           <label>
             Factories to run
-            <Stepper value={factories} max={maxF} onChange={setFactories} label="factories" disabled={!live} />
+            <Stepper value={runF} max={maxF} onChange={setFactories} label="factories" disabled={!live} />
             <small className="muted">
               each: 1 iron + 1 fuel → 5 capital · inputs for {maxF} of {me.assets.factory}
             </small>
@@ -649,8 +727,8 @@ function DomesticTab({ p, me, send, token }: { p: Projection; me: OwnNationView;
         <div className="form-row">
           <label>
             Grain pairs to sell
-            <Stepper value={pairs} max={maxPairs} onChange={setPairs} label="grain pairs" disabled={!live} />
-            <small className="muted">2 grain → 1 capital · population eats {Math.min(2, me.inventory.grain)} first (+1 capital each)</small>
+            <Stepper value={Math.min(pairs, maxPairs)} max={maxPairs} onChange={setPairs} label="grain pairs" disabled={!live} />
+            <small className="muted">2 grain → 1 capital · population eats {Math.min(2, grainHeld)} first (+1 capital each)</small>
           </label>
         </div>
       </Panel>
@@ -662,11 +740,13 @@ function DomesticTab({ p, me, send, token }: { p: Projection; me: OwnNationView;
                 <StockLine s={preview.before!} /> <span className="arrow">→</span> <StockLine s={preview.after!} />
               </div>
               <ul className="facts">
+                {L.market && L.market.buyCost > 0 && <li>Market purchases −{L.market.buyCost}</li>}
                 <li>Food +{L.foodRevenue}</li>
                 <li>
                   Factories {L.factoriesRun} → +{L.factoryRevenue}
                 </li>
                 {L.grainSaleRevenue > 0 && <li>Grain sales +{L.grainSaleRevenue}</li>}
+                {L.market && L.market.saleRevenue > 0 && <li>Market sales +{L.market.saleRevenue}</li>}
                 {L.harborCommercialIncome > 0 && <li>Harbor commerce +{L.harborCommercialIncome}</li>}
                 <li>Group upkeep −{L.upkeepPaid}</li>
                 {L.occupationPaid > 0 && <li>Occupation −{L.occupationPaid}</li>}
@@ -703,7 +783,7 @@ function DomesticTab({ p, me, send, token }: { p: Projection; me: OwnNationView;
         </ol>
       </Panel>
       </details>
-      {live && (
+      {live && !onDraft && (
         <div className="submit-bar">
           <ActionButton onClick={async () => show(await send('SUBMIT_DOMESTIC_ORDERS', orders), 'Domestic orders submitted. You can change them until the phase closes.')}>{submitted ? 'Update domestic orders' : 'Submit domestic orders'}</ActionButton>
           <span className={submitted ? 'ok' : 'muted'}>{submitted ? `✓ Submitted: ${submitted.factoriesToRun} factories, ${submitted.grainPairsToSell} grain pairs` : 'Not submitted. Default: run as many factories as inputs allow, sell no grain.'}</span>
@@ -716,11 +796,21 @@ function DomesticTab({ p, me, send, token }: { p: Projection; me: OwnNationView;
 
 // ---------------- Orders ----------------
 
-function OrdersTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Send }) {
-  const live = p.phase === 'ORDERS';
-  const subM = me.orders.military;
-  const subI = me.orders.investment;
-  const activeGroups = me.groups.filter((g) => g.upkeepPaidRound === p.round);
+interface Embedded {
+  queued: SeatFlow['queued'];
+  /** Stores after this round's domestic operations, from the engine preview. */
+  budget: Stock | null;
+  /** Groups whose upkeep the preview leaves unpaid (they cannot act this round). */
+  unpaid: string[];
+  onDraft: (military: { assignments: Record<string, GroupAssignment> }, investment: { builds: Partial<Record<BuildKind, number>>; restorations: HarborId[] }) => void;
+}
+
+function OrdersTab({ p, me, send, embedded }: { p: Projection; me: OwnNationView; send: Send; embedded?: Embedded }) {
+  const live = embedded ? p.phase === 'DOMESTIC' : p.phase === 'ORDERS';
+  const subM = embedded ? embedded.queued.military : me.orders.military;
+  const subI = embedded ? embedded.queued.investment : me.orders.investment;
+  const isActive = (g: OwnNationView['groups'][number]) => (embedded ? !embedded.unpaid.includes(g.id) : g.upkeepPaidRound === p.round);
+  const activeGroups = me.groups.filter(isActive);
   const [assign, setAssign] = useState<Record<string, GroupAssignment>>(() => subM?.assignments ?? {});
   const [builds, setBuilds] = useState<Partial<Record<BuildKind, number>>>(subI?.builds ?? {});
   const [restore, setRestore] = useState<HarborId[]>(subI?.restorations ?? []);
@@ -734,9 +824,11 @@ function OrdersTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Se
         { capital: S.occupation.restoration.capital * subI.restorations.length, iron: S.occupation.restoration.iron * subI.restorations.length },
       )
     : ZERO;
-  const freeFuel = me.available.fuel + (live ? submittedFuel : 0);
-  const freeCap = me.available.capital + (live ? submittedCost.capital : 0);
-  const freeIron = me.available.iron + (live ? submittedCost.iron : 0);
+  const base = embedded?.budget ?? null;
+  const freeFuel = embedded ? (base?.fuel ?? 0) : me.available.fuel + (live ? submittedFuel : 0);
+  const freeCap = embedded ? (base?.capital ?? 0) : me.available.capital + (live ? submittedCost.capital : 0);
+  const freeIron = embedded ? (base?.iron ?? 0) : me.available.iron + (live ? submittedCost.iron : 0);
+  useEffect(() => embedded?.onDraft({ assignments: assign }, { builds, restorations: restore }), [assign, builds, restore]);
   const fuel = Object.values(assign).filter((a) => typeof a === 'object').length * S.military.fuelPerAttackingGroup;
   const cost = addStock(
     BUILD_KINDS.reduce((acc, k) => addStock(acc, { capital: S.investments[k].capital * (builds[k] ?? 0), iron: S.investments[k].iron * (builds[k] ?? 0) }), ZERO),
@@ -762,7 +854,7 @@ function OrdersTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Se
           </thead>
           <tbody>
             {me.groups.map((g) => {
-              const active = g.upkeepPaidRound === p.round;
+              const active = isActive(g);
               return (
                 <tr key={g.id}>
                   <td>{g.id}</td>
@@ -789,7 +881,7 @@ function OrdersTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Se
                         ))}
                       </select>
                     ) : (
-                      <span className="muted">inactive (upkeep unpaid)</span>
+                      <span className="muted">{embedded ? 'cannot act: its upkeep will not be paid this round' : 'inactive (upkeep unpaid)'}</span>
                     )}
                   </td>
                 </tr>
@@ -801,7 +893,7 @@ function OrdersTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Se
         <p className={fuel > freeFuel ? 'err' : 'muted'}>
           Fuel needed {fuel} of {freeFuel} free. A captured harbor costs 2 capital a round to hold, plus 2 upkeep for each group stationed there.
         </p>
-        {live && (
+        {live && !embedded && (
           <div className="submit-bar">
             <ActionButton disabled={fuel > freeFuel} onClick={async () => mil.show(await send('SUBMIT_MILITARY_ORDERS', { assignments: assign }), 'Military orders submitted')}>
               {subM ? 'Update military orders' : 'Submit military orders'}
@@ -849,10 +941,10 @@ function OrdersTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Se
           </div>
         )}
         <p className={cost.capital > freeCap || cost.iron > freeIron ? 'err' : 'muted'}>
-          Total {cost.capital} capital and {cost.iron} iron · free {freeCap} capital and {freeIron} iron
+          Total {cost.capital} capital and {cost.iron} iron · {embedded ? 'you will have' : 'free'} {freeCap} capital and {freeIron} iron{embedded ? ' after this round\'s income and upkeep' : ''}
         </p>
         {p.round === S.rounds && <Notice kind="warn">This is the final round: builds ordered now never activate.</Notice>}
-        {live && (
+        {live && !embedded && (
           <div className="submit-bar">
             <ActionButton disabled={cost.capital > freeCap || cost.iron > freeIron} onClick={async () => inv.show(await send('SUBMIT_INVESTMENT_ORDERS', { builds, restorations: restore }), 'Investment orders submitted')}>
               {subI ? 'Update investment orders' : 'Submit investment orders'}
@@ -862,6 +954,64 @@ function OrdersTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Se
         )}
         {inv.msg && <Notice kind={inv.msg.kind}>{inv.msg.text}</Notice>}
       </Panel>
+    </div>
+  );
+}
+
+// ---------------- v0.2 Orders phase: economy, builds and army on one screen ----------------
+
+function OrdersStage({ p, me, send, token, seatFlow }: { p: Projection; me: OwnNationView; send: Send; token: string; seatFlow: SeatFlow | null }) {
+  const live = p.phase === 'DOMESTIC';
+  const [dom, setDom] = useState<{ orders: DomesticOrders; preview: DomesticPreview | null } | null>(null);
+  const [draft, setDraft] = useState<{ military: { assignments: Record<string, GroupAssignment> }; investment: { builds: Partial<Record<BuildKind, number>>; restorations: HarborId[] } } | null>(null);
+  const [msgs, setMsgs] = useState<{ kind: 'ok' | 'err'; text: string }[]>([]);
+  const queued = seatFlow?.queued ?? { military: null, investment: null };
+  const after = dom?.preview?.ok ? dom.preview.after! : null;
+  const save = async (andReady: boolean) => {
+    if (!dom) return;
+    const out: { kind: 'ok' | 'err'; text: string }[] = [];
+    const r1 = await send('SUBMIT_DOMESTIC_ORDERS', dom.orders);
+    if (!r1.accepted) out.push({ kind: 'err', text: `Economy: ${r1.message ?? r1.code}` });
+    if (draft) {
+      if (Object.keys(draft.military.assignments).length || queued.military) {
+        const r2 = await send('SUBMIT_MILITARY_ORDERS', draft.military);
+        if (!r2.accepted) out.push({ kind: 'err', text: `Army: ${r2.message ?? r2.code}` });
+      }
+      if (Object.values(draft.investment.builds).some((v) => v) || draft.investment.restorations.length || queued.investment) {
+        const r3 = await send('SUBMIT_INVESTMENT_ORDERS', draft.investment);
+        if (!r3.accepted) out.push({ kind: 'err', text: `Builds: ${r3.message ?? r3.code}` });
+      }
+    }
+    if (!out.length) {
+      out.push({ kind: 'ok', text: andReady ? "Orders saved. You are ready." : 'Orders saved. You can change them until the phase ends.' });
+      if (andReady) await api('/api/ready', token, { ready: true, round: p.round, phase: p.phase }).catch((e: Error) => out.push({ kind: 'err', text: e.message }));
+    }
+    setMsgs(out);
+  };
+  const saved = me.orders.domestic;
+  return (
+    <div className="stack">
+      {!live && <Notice kind="info">Orders are given in the Orders phase.</Notice>}
+      <h3 className="stage-h">1 · Economy this round</h3>
+      <DomesticTab p={p} me={me} send={send} token={token} onDraft={(orders, preview) => setDom({ orders, preview })} />
+      <h3 className="stage-h">2 · Builds and army</h3>
+      <OrdersTab p={p} me={me} send={send} embedded={{ queued, budget: after, unpaid: dom?.preview?.unpaidGroups ?? [], onDraft: (military, investment) => setDraft({ military, investment }) }} />
+      {live && (
+        <div className="submit-bar sticky">
+          <ActionButton onClick={() => save(false)}>Save orders</ActionButton>
+          <ActionButton kind="ghost" onClick={() => save(true)}>
+            Save and I'm ready
+          </ActionButton>
+          <span className={saved ? 'ok' : 'muted'}>
+            {saved ? '✓ Saved' : 'Not saved yet. If you save nothing: every factory you can supply runs, nothing is bought, sold or built, and your army holds.'}
+          </span>
+        </div>
+      )}
+      {msgs.map((m, i) => (
+        <Notice key={i} kind={m.kind}>
+          {m.text}
+        </Notice>
+      ))}
     </div>
   );
 }

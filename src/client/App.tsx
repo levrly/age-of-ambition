@@ -123,12 +123,13 @@ function Join({ onJoined, message }: { onJoined: (s: Session) => void; message: 
         {mode === 'join' && <div className="nation-pick">
           {NATIONS.map((n) => {
             const taken = claimed(n);
+            const bot = lobby?.seats.find((s) => s.nation === n)?.bot ?? false;
             const selectable = !taken;
             return (
               <button key={n} className={`pick ${nation === n ? 'on' : ''}`} style={{ ['--c' as string]: COLOR[n] }} disabled={!selectable} onClick={() => setNation(n)}>
                 <b>{S.nations[n].name}</b>
                 <span>{PROFILE[n]}</span>
-                <small>{taken ? 'taken' : 'open'}</small>
+                <small>{taken ? 'taken' : bot ? 'open · the computer plays it until you join' : 'open'}</small>
               </button>
             );
           })}
@@ -156,7 +157,7 @@ function Join({ onJoined, message }: { onJoined: (s: Session) => void; message: 
           </button>
         </div>
         {!lobby && <p className="muted small">Waiting for the room server…</p>}
-        <HowToPlayButton className="btn ghost" />
+        <HowToPlayButton className="btn ghost" rules={lobby?.flow?.rules} />
         <p className="muted small">Each seat is controlled by one tab at a time. A refresh keeps your seat. To move to another tab or device, choose "I already have a seat" and enter your rejoin code. The facilitator can see every code.</p>
       </div>
     </div>

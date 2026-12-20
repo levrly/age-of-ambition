@@ -4,6 +4,7 @@ import type { Game, NationId } from '../engine/types.js';
 import type { RoomView } from '../server/protocol.js';
 import { api, type CommandOutcome, type Session } from './api.js';
 import { Board } from './Board.js';
+import { STAGE_LABEL, StageTrack } from './Flow.js';
 import { FacilitatorWhatNow, HowToPlayButton } from './Guide.js';
 import { FinalTab, News } from './SeatView.js';
 import { ActionButton, ClockFace, harborName, HARBORS, NationChip, NATIONS, Notice, Panel, PHASE_LABEL, PhaseTrack, SHORT, StockLine } from './ui.js';
@@ -33,7 +34,14 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
   const [confirming, setConfirming] = useState(false);
   const [inspect, setInspect] = useState<NationId>('IRON');
   const post = (path: string, body: unknown) => api(path, session.token, body).catch((e: Error) => setMsg({ kind: 'err', text: e.message }));
-  const label = p.round === 5 && p.phase === 'RESOLUTION' ? 'Reveal final scores' : NEXT_LABEL[p.phase]!;
+  const flow = view.flow;
+  const FLOW_NEXT: Record<string, string> = {
+    LOBBY: 'Start the game',
+    NEGOTIATE: 'Close Negotiate: settle trades and harbor bids',
+    ORDERS: 'Close Orders: run economies, pay builds, resolve attacks',
+    RESULTS: p.round >= 5 ? 'Reveal final scores' : 'Start the next round',
+  };
+  const label = flow ? (FLOW_NEXT[flow.stage] ?? 'Campaign over') : p.round === 5 && p.phase === 'RESOLUTION' ? 'Reveal final scores' : NEXT_LABEL[p.phase]!;
 
   const seated = view.seats.filter((s) => s.claimed).map((s) => s.nation);
   const waiting: string[] = [];
@@ -58,6 +66,16 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
     const r = await send('ADVANCE_PHASE');
     setMsg(r.accepted ? { kind: 'ok', text: 'Phase advanced.' } : { kind: 'err', text: r.message ?? r.code ?? 'Rejected' });
   };
+  // v0.2: the room's own checks replace the five-phase submission list.
+  if (flow) {
+    waiting.length = 0;
+    const notReady = seated.filter((x) => !flow.ready.includes(x));
+    if (flow.stage !== 'LOBBY' && flow.stage !== 'FINAL' && notReady.length) waiting.push(`Not ready yet: ${notReady.map((x) => SHORT[x]).join(', ')}.`);
+    if (flow.stage === 'NEGOTIATE') {
+      const open = g.trades.filter((t) => t.round === g.round && t.status === 'PROPOSED');
+      if (open.length) waiting.push(`${open.length} trade proposal${open.length > 1 ? 's are' : ' is'} still unanswered and will expire.`);
+    }
+  }
 
   const exportLog = async () => {
     const r = await api<{ fixture: unknown; stateHash: string; round: number; phase: string }>('/api/facilitator/export', session.token);
@@ -86,10 +104,10 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
             </small>
           </div>
         </div>
-        <PhaseTrack round={p.round} phase={p.phase} />
+        {flow ? <StageTrack round={p.round} stage={flow.stage} /> : <PhaseTrack round={p.round} phase={p.phase} />}
         <ClockFace clock={view.clock} serverNow={serverNow} />
         <div className="seatmeta">
-          <HowToPlayButton />
+          <HowToPlayButton rules={p.scenarioVersion} />
           <button className="btn ghost small" onClick={onLeave}>
             Sign out
           </button>
@@ -100,8 +118,17 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
 
       <main className="layout">
         <div className="col-left">
-          <Panel title={`${PHASE_LABEL[p.phase]} · round ${p.round}`} className="control">
-            <FacilitatorWhatNow phase={p.phase} />
+          <Panel title={`${flow ? STAGE_LABEL[flow.stage] : PHASE_LABEL[p.phase]} · round ${p.round}`} className="control">
+            {flow ? (
+              <div className="facilitator-script">
+                <p>
+                  <b>Rules {flow.rules}.</b> Players move through Negotiate, Orders and Results. Each phase ends when every seated player presses Ready, or when anyone closes it after the clock reaches 0:00. Each player can add 30 seconds once per phase. You can close a phase early, pause, or add time at any point.
+                </p>
+                {flow.stage === 'LOBBY' && <p>When everyone has joined, press Start the game. {flow.botsEnabled ? 'Empty seats are played by the computer.' : 'Empty seats stay empty.'}</p>}
+              </div>
+            ) : (
+              <FacilitatorWhatNow phase={p.phase} />
+            )}
             {waiting.map((w) => (
               <Notice key={w} kind="warn">
                 {w}
@@ -125,7 +152,7 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
               </ActionButton>
             </div>
             <div className="control-row">
-              <span className="muted">Timer (display only; you close each phase):</span>
+              <span className="muted">{flow ? 'Timer (starts by itself each phase):' : 'Timer (display only; you close each phase):'}</span>
               <ActionButton kind="ghost" onClick={() => post('/api/facilitator/clock', { action: view.clock.running ? 'stop' : 'start' })}>
                 {view.clock.running ? 'Stop' : 'Start'}
               </ActionButton>
@@ -136,6 +163,14 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
                 Reset
               </ActionButton>
             </div>
+            {flow && (
+              <div className="control-row">
+                <label>
+                  <input type="checkbox" checked={flow.botsEnabled} onChange={(e) => post('/api/facilitator/bots', { enabled: e.target.checked })} /> Computer players take empty seats
+                </label>
+                {flow.stage !== 'LOBBY' && flow.stage !== 'FINAL' && <span className="muted small">Ready: {flow.ready.map((x) => SHORT[x]).join(', ') || 'nobody yet'}</span>}
+              </div>
+            )}
             {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
           </Panel>
           <Panel title="The board (public view)">
@@ -158,14 +193,21 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
               </thead>
               <tbody>
                 {view.seats.map((s) => {
-                  const done =
-                    p.phase === 'DOMESTIC' ? sub.domestic.includes(s.nation) : p.phase === 'ORDERS' ? `${sub.military.includes(s.nation) ? 'M✓' : 'M…'} ${sub.investment.includes(s.nation) ? 'I✓' : 'I…'}` : '';
+                  const done = flow
+                    ? s.bot
+                      ? 'ready'
+                      : flow.ready.includes(s.nation)
+                        ? 'ready'
+                        : s.claimed
+                          ? '…'
+                          : ''
+                    : p.phase === 'DOMESTIC' ? sub.domestic.includes(s.nation) : p.phase === 'ORDERS' ? `${sub.military.includes(s.nation) ? 'M✓' : 'M…'} ${sub.investment.includes(s.nation) ? 'I✓' : 'I…'}` : '';
                   return (
                     <tr key={s.nation}>
                       <td>
                         <NationChip n={s.nation} short />
                       </td>
-                      <td>{s.claimed ? <span className={s.connected ? 'ok' : 'err'}>{s.connected ? '● online' : '○ away'}</span> : <span className="muted">open</span>}</td>
+                      <td>{s.claimed ? <span className={s.connected ? 'ok' : 'err'}>{s.connected ? '● online' : '○ away'}</span> : s.bot ? <span className="muted">computer</span> : <span className="muted">open</span>}</td>
                       <td>
                         <code>{admin.rejoinCodes[s.nation] ?? '–'}</code>
                       </td>

@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import type { OwnNationView, Projection } from '../engine/projection.js';
 import type { NationId } from '../engine/types.js';
 import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { RULES_V0_1_VERSION, rulesFor } from '../scenario/rulesets.js';
 import { NATIONS, SHORT } from './ui.js';
 
 const I = S.investments;
@@ -150,19 +151,21 @@ export function FacilitatorWhatNow({ phase }: { phase: string }) {
 
 // ---------------- How to play ----------------
 
-export function HowToPlayButton({ className }: { className?: string }) {
+export function HowToPlayButton({ className, rules }: { className?: string; rules?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button className={className ?? 'btn ghost small'} onClick={() => setOpen(true)}>
         How to play
       </button>
-      {open && <HowToPlay onClose={() => setOpen(false)} />}
+      {open && <HowToPlay onClose={() => setOpen(false)} rules={rules} />}
     </>
   );
 }
 
-export function HowToPlay({ onClose }: { onClose: () => void }) {
+export function HowToPlay({ onClose, rules: version }: { onClose: () => void; rules?: string }) {
+  const R = rulesFor(version ?? RULES_V0_1_VERSION);
+  const v2 = R.playerPhases === 'three';
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
@@ -204,7 +207,9 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
             <b>Army (up to 10):</b> task groups you have paid for and still hold at the end.
           </li>
         </ul>
-        <p>Exact scores stay hidden until the end. After rounds {S.scoring.standingsRounds.join(' and ')} everyone sees who is high, middle or low. Each nation also has a secret objective: it scores nothing, but it is revealed at the end.</p>
+        {v2 ? (
+          <p>You see your own National Power after every round (the same formula, applied to the last round). Rivals' scores stay hidden until the end. Each nation also has a secret objective: it scores nothing, but it is revealed at the end.</p>
+        ) : <p>Exact scores stay hidden until the end. After rounds {S.scoring.standingsRounds.join(' and ')} everyone sees who is high, middle or low. Each nation also has a secret objective: it scores nothing, but it is revealed at the end.</p>}
 
         <h3>Your economy</h3>
         <ul>
@@ -217,6 +222,11 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           <li>
             Your people eat up to {S.food.demand} grain a round and pay {S.food.capitalPerGrain} capital for each. Spare grain sells at {S.grainMarket.grainPerSale} for {S.grainMarket.capitalPerSale}.
           </li>
+          {R.market && (
+            <li>
+              <b>Outside market</b> (in the Orders phase): buy grain at {R.market.buyPrice.grain} capital a unit, iron or fuel at {R.market.buyPrice.iron}. Sell {R.market.sellLot.iron} iron or {R.market.sellLot.fuel} fuel for 1 capital. It always works, but trading with another player is almost always the better deal.
+            </li>
+          )}
           <li>There is no debt. If you can't pay for something, it doesn't happen.</li>
         </ul>
         <table className="guide-table">
@@ -261,6 +271,25 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         <p>Nobody can do everything alone. That is why you trade.</p>
 
         <h3>A round, step by step</h3>
+        {v2 ? (
+          <>
+            <ol>
+              <li>
+                <b>Negotiate (about 4 minutes).</b> Production has arrived. Talk, trade and bid for harbor rights. A trade locks when both sides accept and is delivered when the phase ends. Shipping is picked for you: the nation sending goods carries what it can, the other side carries the rest. If you both run out, name a third nation as carrier, usually for a fee.
+              </li>
+              <li>
+                <b>Orders (about 3 minutes).</b> One screen: buy or sell on the outside market, run your factories, order builds for next round and send task groups to attack a harbor. Army upkeep is paid: {M.homeUpkeep} capital per group at home, {M.foreignUpkeep} at a harbor. The screen shows exactly what you will have after income and upkeep.
+              </li>
+              <li>
+                <b>Results.</b> Harbor battles are decided and the news is published. Check your National Power.
+              </li>
+            </ol>
+            <p>
+              The clock starts by itself. When you are done, press <b>I'm ready</b>; the phase ends as soon as every player is ready. Each player can add 30 seconds once per phase. When the clock reaches 0:00 anyone may close the phase. Anything you haven't saved is skipped: your factories still run as far as they can, and your groups stay put. Empty seats may be played by the computer, under exactly the same rules.
+            </p>
+          </>
+        ) : (
+        <>
         <ol>
           <li>
             <b>Briefing.</b> Production arrives. Nothing to do.
@@ -280,6 +309,8 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           </li>
         </ol>
         <p>The facilitator closes each phase. Anything you haven't submitted by then is skipped: your factories still run as far as they can, and your groups stay put.</p>
+        </>
+        )}
 
         <h3>Building (Orders phase)</h3>
         <table className="guide-table">

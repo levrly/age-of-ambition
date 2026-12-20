@@ -159,5 +159,5 @@ export function nationOutlook(g: Game, n: NationId): Outlook {
     ops.push({ kind: 'harbor', text: `A harbor agreement adds harbor points every round it is active (Secured access: ${S.tiers.SECURED.price} capital, 2 rounds).` });
   }
 
-  return { provisional: lastPower(g, n), projectedIncome: { total, lines }, expectedStock: stock, shortages, opportunities: ops };
+  return { provisional: lastPower(g, n), projectedIncome: { total, lines }, expectedStock: stock, shortages, opportunities: g.phase === 'FINAL' ? [] : ops };
 }

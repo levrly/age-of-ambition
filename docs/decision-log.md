@@ -171,6 +171,42 @@ None of these changes a number or an engine outcome. They are recorded so you ca
 ### M6: Room refusals are normal answers
 - **Choice:** Refusals such as not seated, paused, seat taken or wrong code return HTTP 200 with `ok:false` and the reason. Browsers log every 4xx response as a console error, and a pause or a seat move is normal play.
 
+## Ruleset v0.2 (playtest 2), approved December 19, 2026
+
+Source: the design side's approval of the prototype adjustments, with refinements (notes 1–8), pasted by Justin on December 19, 2026.
+Full delta: [docs/rules/meridian-strait-v0.2-delta.md](rules/meridian-strait-v0.2-delta.md). v0.1 is unchanged and remains the engine default.
+
+### V1: Outside market
+- **Ruling (design side):** buy grain 2, iron 3, fuel 3 capital a unit; sell 2 grain or 3 iron or 3 fuel for 1 capital. Player trade must stay preferable.
+- **Implementation choices for review:** market orders are part of the Orders phase (engine Domestic step); purchases arrive before food and factories, iron and fuel sales after factories; no volume cap. Purchase cost and sale revenue count in net operating income; market-sold units count as used production.
+
+### V2: No new factories; existing factories can run
+- **Ruling (design side):** keep asymmetric identities; existing factories must be able to operate initially; every nation needs a viable income strategy.
+- **Implementation choice:** starting stock unchanged; the market makes every factory runnable in round 1. Alternative (Meridian +1 iron +1 fuel at start) offered, not built.
+
+### V3: Automatic shipping
+- **Ruling (design side):** sender's capacity first, then the receiver's; optional third-party shipping and negotiated carrier income kept.
+- **Implementation choice:** assigned when the trade locks; the sender is the party shipping more goods units (tie: proposer).
+
+### V4: Computer players
+- **Ruling (design side):** simple computer players for empty seats, under identical economic, information and military rules.
+- **Implementation choice:** bots read only their own seat projection and act through ordinary commands; tests check both.
+
+### V5: Three player-facing phases
+- **Ruling (design side):** Negotiate, Orders, Results, without rewriting the tested engine.
+- **Implementation choice:** the room runs the engine's five phases underneath; army and build orders given in Orders are checked against post-income stock and carried out at close.
+
+### V6: Own-nation information
+- **Ruling (design side):** show players their own provisional National Power, projected income, shortages and opportunities; keep opponent restrictions.
+- **Effect on v0.1 rules:** replaces N1 for the player's own score only, in v0.2 games.
+
+### V7: Decision timer (supersedes D11 in v0.2 rooms)
+- **Ruling (Justin, during the December 19 dry run; confirmed by the design side):** the clock starts by itself; one +30 seconds per player per phase; the phase closes early when all players are Ready; any player may close it after 0:00; the facilitator can override.
+- **Implementation choice:** phase lengths are the F§4 suggestions summed (Negotiate 4 min, Orders 3, Results 3); acting again clears Ready.
+
+### V8: No rebalancing yet
+- **Ruling (design side):** military costs, combat, harbor values, construction costs and scoring weights stay as in v0.1.
+
 ## Change control
 
 New rulings are added here with a date and source before code depends on them. Changes to numbers in the rulebook need a new scenario version; the engine doesn't change them on its own.
