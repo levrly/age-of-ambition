@@ -69,6 +69,9 @@ export function Atlas({
   tradeWith,
   initial,
   queuedMilitary,
+  fullscreen = false,
+  panelOpen = true,
+  onPanel,
 }: {
   p: Projection;
   me: OwnNationView | null;
@@ -78,6 +81,11 @@ export function Atlas({
   initial?: NavState;
   /** Army orders saved during the Orders stage, not yet in the engine. */
   queuedMilitary?: MilitaryOrders | null;
+  /** Fill the screen as the game's background; the selection card becomes a floating window. */
+  fullscreen?: boolean;
+  /** Full screen only: whether the selection card is showing, and a way to show or hide it. */
+  panelOpen?: boolean;
+  onPanel?: (open: boolean) => void;
 }) {
   const geo = useMemo(() => worldGeometry(), []);
   const marks = useMemo(() => terrainMarks(), []);
@@ -149,13 +157,19 @@ export function Atlas({
     if (drag.current?.moved) return;
     fn();
   };
-  const choose = (s: Selection) => setNav((n) => select(n, s));
-  const openHarbor = (h: HarborId) => setNav((n) => openSite(n, h));
+  const choose = (s: Selection) => {
+    setNav((n) => select(n, s));
+    if (s) onPanel?.(true);
+  };
+  const openHarbor = (h: HarborId) => {
+    setNav((n) => openSite(n, h));
+    onPanel?.(true);
+  };
 
   const latest = [...p.events].reverse().map((e) => (e.visibility.scope === 'PUBLIC' ? momentText(e) : null)).find(Boolean);
 
   return (
-    <div className="atlas">
+    <div className={`atlas ${fullscreen ? 'fullscreen' : ''}`}>
       <nav className="atlas-crumbs" aria-label="Map location">
         {nav.path.map((c, i) => (
           <span key={c.label}>
@@ -377,9 +391,19 @@ export function Atlas({
             </button>
           </div>
         </div>
-        <aside className="atlas-panel">
-          <ContextPanel p={p} me={me} nav={nav} send={send} goTo={goTo} tradeWith={tradeWith} onRegion={() => setNav((s) => zoomToRegion(select(s, s.selected ?? { kind: 'region' })))} onHarbor={openHarbor} onClear={() => choose(null)} queuedMilitary={queuedMilitary} />
-        </aside>
+        {(!fullscreen || panelOpen) && (
+          <aside className={`atlas-panel ${fullscreen ? 'window win-right' : ''}`}>
+            {fullscreen && (
+              <header className="window-head">
+                <b>Map</b>
+                <button className="win-x" aria-label="Close" onClick={() => onPanel?.(false)}>
+                  ✕
+                </button>
+              </header>
+            )}
+            <ContextPanel p={p} me={me} nav={nav} send={send} goTo={goTo} tradeWith={tradeWith} onRegion={() => setNav((s) => zoomToRegion(select(s, s.selected ?? { kind: 'region' })))} onHarbor={openHarbor} onClear={() => choose(null)} queuedMilitary={queuedMilitary} />
+          </aside>
+        )}
       </div>
       <div className="atlas-chronicle">
         <b>Chronicle</b> <span>{latest ?? `Round ${p.round}: no public events yet.`}</span>

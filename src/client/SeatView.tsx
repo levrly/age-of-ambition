@@ -34,6 +34,8 @@ function useOutcome() {
   return { msg, show, clear: () => setMsg(null) };
 }
 
+type Win = 'guide' | 'position' | 'analyst' | 'news' | 'nation' | 'trade' | 'harbors' | 'orders' | 'final';
+
 export function SeatView({ session, view, send, serverNow, offline, onLeave }: { session: Extract<Session, { kind: 'seat' }>; view: RoomView; send: Send; serverNow: () => number; offline: boolean; onLeave: () => void }) {
   const p = view.projection;
   const me = p.me!;
@@ -46,6 +48,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
   const tabsRef = useRef<HTMLElement>(null);
   const goTo = (t: Tab) => {
     setTab(t);
+    setWin(t as Win);
     requestAnimationFrame(() => {
       const nav = tabsRef.current;
       if (!nav) return;
@@ -55,6 +58,10 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
     });
   };
   const [showCode, setShowCode] = useState(false);
+  // Full-screen game: which floating window is open on the left, and whether the map's selection card shows.
+  const [win, setWin] = useState<Win | null>('guide');
+  const [mapCard, setMapCard] = useState(false);
+  useEffect(() => setWin((w) => (w === null || w === 'guide' ? 'guide' : w)), [p.phase, p.round]);
   // A click on a nation on the board opens the trade form with that nation chosen.
   const [tradeWith, setTradeWith] = useState<{ n: NationId; at: number } | null>(null);
   const [boardView, setBoardViewState] = useState<'atlas' | 'classic'>(() => (localStorage.getItem('meridian.board') === 'classic' ? 'classic' : 'atlas'));
@@ -83,6 +90,129 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
   ];
   const active = (t: Tab) =>
     t === 'trade' || t === 'harbors' ? p.phase === 'DIPLOMACY' : t === 'domestic' ? p.phase === 'DOMESTIC' : t === 'orders' ? p.phase === (flow ? 'DOMESTIC' : 'ORDERS') : false;
+
+  if (flow && boardView === 'atlas') {
+    const tradeWithFn = (n: NationId) => {
+      setTradeWith({ n, at: Date.now() });
+      goTo('trade');
+    };
+    const dock: [Win, string, string, boolean][] = [
+      ['guide', '✦', 'What now', true],
+      ['position', '◎', 'Position', true],
+      ['nation', '⚑', 'Nation', true],
+      ['trade', '⇄', 'Trade', true],
+      ['harbors', '⚓', 'Harbors', true],
+      ['orders', '✎', 'Orders', true],
+      ['analyst', '?', 'Analyst', solo && p.phase !== 'FINAL'],
+      ['news', '☷', 'News', true],
+      ['final', '★', 'Scores', p.phase === 'FINAL'],
+    ];
+    const live = (w: Win) => (w === 'trade' || w === 'harbors' || w === 'orders' || w === 'nation' ? active(w) : false);
+    const title = dock.find(([w]) => w === win)?.[2] ?? '';
+    const inv = me.inventory;
+    const power = me.outlook?.provisional?.total ?? me.outlook?.final?.total ?? null;
+    return (
+      <div className="app seat game" style={{ ['--me' as string]: COLOR[me.id] }}>
+        <Atlas p={p} me={me} queuedMilitary={view.seatFlow?.queued.military ?? null} send={send as never} goTo={goTo} tradeWith={tradeWithFn} fullscreen panelOpen={mapCard} onPanel={setMapCard} />
+        <header className="hud">
+          <div className="hud-brand">
+            <span className="crest" />
+            <b>{me.name}</b>
+          </div>
+          <StageTrack round={p.round} stage={flow.stage} />
+          <ul className="hud-stock" aria-label="Your stock">
+            {(['capital', 'grain', 'iron', 'fuel'] as const).map((k) => (
+              <li key={k} className={`res-${k}`} title={`${RES_LABEL[k]} you hold`}>
+                {RES_GLYPH[k]} <b>{inv[k]}</b> <small>{RES_LABEL[k]}</small>
+              </li>
+            ))}
+            <li title="Task groups">
+              ⚔ <b>{me.groups.length}</b> <small>groups</small>
+            </li>
+            {power !== null && (
+              <li title="National Power if scored now">
+                ◎ <b>{Math.round(power)}</b> <small>power</small>
+              </li>
+            )}
+          </ul>
+          <div className="hud-flow">
+            <FlowBar view={view} token={session.token} serverNow={serverNow} me={me.id} unsaved={ordersDirty && p.phase === 'DOMESTIC' ? () => saveOrdersRef.current?.() ?? Promise.resolve(true) : null} />
+          </div>
+          <div className="hud-menu">
+            <HowToPlayButton rules={p.scenarioVersion} />
+            {solo && <FlagMoment token={session.token} />}
+            {solo && p.phase !== 'FINAL' && <RewindControl token={session.token} unsaved={ordersDirty && p.phase === 'DOMESTIC'} />}
+            <button className="btn ghost small" title="The older board with panels below it" onClick={() => setBoardView('classic')}>
+              Strait board
+            </button>
+            {solo ? (
+              <button className="btn ghost small" title="Your game is saved. Continue it from the home screen." onClick={onLeave}>
+                Home
+              </button>
+            ) : (
+              <>
+                <button className="btn ghost small" onClick={() => setShowCode((x) => !x)}>
+                  {showCode ? session.rejoinCode : 'Rejoin code'}
+                </button>
+                <button className="btn ghost small" onClick={() => confirm('Leave this seat on this tab? You can come back with your rejoin code.') && onLeave()}>
+                  Leave
+                </button>
+              </>
+            )}
+          </div>
+        </header>
+        {(view.paused || offline) && <div className={`banner toast ${offline ? 'err' : 'warn'}`}>{offline ? 'Connection lost. Retrying…' : 'The facilitator has paused the game. Actions are on hold.'}</div>}
+        <nav className="dock" aria-label="Panels">
+          {dock
+            .filter(([, , , show]) => show)
+            .map(([w, icon, label]) => (
+              <button key={w} className={`dock-btn ${win === w ? 'on' : ''} ${live(w) ? 'live' : ''}`} title={label} aria-pressed={win === w} onClick={() => setWin(win === w ? null : w)}>
+                <span className="dock-icon">{icon}</span>
+                <span className="dock-label">{label}</span>
+              </button>
+            ))}
+        </nav>
+        <section className="window win-left" hidden={!win} aria-label={title}>
+          <header className="window-head">
+            <b>{title}</b>
+            <button className="win-x" aria-label="Close" onClick={() => setWin(null)}>
+              ✕
+            </button>
+          </header>
+          <div className="window-body">
+            {win === 'guide' && (
+              <>
+                <FlowWhatNow view={view} me={me} goTo={goTo} />
+                {p.phase === 'DIPLOMACY' && <FirstMovesPanel p={p} goTo={goTo} />}
+                {solo && p.phase === 'FINAL' && (
+                  <div className="banner ok play-again">
+                    <span>The game is over. Open Scores for your result.</span>
+                    <span className="play-again-actions">
+                      <RewindControl token={session.token} unsaved={false} label="↺ Replay from a round" />
+                      <button className="btn primary small" onClick={onLeave}>
+                        Play again
+                      </button>
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+            {win === 'position' && <OutlookPanel me={me} round={p.round} over={p.phase === 'FINAL'} />}
+            {win === 'analyst' && <AnalystPanel p={p} resultsStage={flow.stage === 'RESULTS'} />}
+            {win === 'news' && <News p={p} />}
+            {win === 'nation' && <NationTab p={p} me={me} />}
+            {win === 'trade' && <TradeTab p={p} me={me} send={send} seated={seated} bots={bots} preset={tradeWith} />}
+            {win === 'harbors' && <HarborsTab p={p} me={me} send={send} />}
+            {win === 'final' && p.final && <FinalTab p={p} me={me.id} />}
+            {/* Orders stay mounted so a half-made plan survives looking at another window. */}
+            <div style={{ display: win === 'orders' ? undefined : 'none' }}>
+              <OrdersStage key={`${p.round}-${p.phase}`} p={p} me={me} send={send} token={session.token} seatFlow={view.seatFlow} register={registerOrders} />
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="app seat" style={{ ['--me' as string]: COLOR[me.id] }}>
@@ -469,7 +599,17 @@ function StockEditor({ value, onChange, max, label }: { value: Stock; onChange: 
             {RES_GLYPH[k]} {RES_LABEL[k]}
           </span>
           <Stepper value={value[k]} max={max?.[k]} label={`${label} ${k}`} onChange={(v) => onChange({ ...value, [k]: v })} />
-          {max && <small className="muted">of {max[k]} free</small>}
+          {max && (
+            <small className="muted">
+              {value[k] > 0 ? (
+                <>
+                  {max[k]} free → <b className="left-after">{max[k] - value[k]} left</b>
+                </>
+              ) : (
+                `of ${max[k]} free`
+              )}
+            </small>
+          )}
         </label>
       ))}
     </div>
