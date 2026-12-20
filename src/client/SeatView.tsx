@@ -9,6 +9,7 @@ import { api, type CommandOutcome, type Session } from './api.js';
 import { Board } from './Board.js';
 import { FlowBar, FlowWhatNow, OutlookPanel, StageTrack } from './Flow.js';
 import { HowToPlayButton, WhatNow } from './Guide.js';
+import { StoryPanels } from './Story.js';
 import {
   ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
   RES_GLYPH, RES_LABEL, SHORT, Stepper, STOCK_KEYS, StockLine, TIER_LABEL,
@@ -1198,6 +1199,7 @@ export function FinalTab({ p, me }: { p: Projection; me?: NationId }) {
           </tbody>
         </table>
       </Panel>
+      {f.story && <StoryPanels story={f.story} me={me} />}
       <Panel title="National objectives revealed" aside={<small className="muted">for the debrief; not scored</small>}>
         <ul className="facts">
           {NATIONS.map((n) => (

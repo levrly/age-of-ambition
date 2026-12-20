@@ -63,7 +63,12 @@ Ask each player, one at a time, and write the answers down:
 5. Was any phase too long or too short?
 6. Would you play again? What would make it better?
 
-Then reveal the scores and objectives (they are already on the screen).
+Then reveal the scores and objectives (they are already on the screen). Under the scores, **How it played out** lists the
+highlights (photo finish, comebacks, biggest deal, first attack), a chart of each nation's income by round, who traded with
+whom, the rivalries, and every round's trades, harbor deals and fighting. Walk through it together, then ask:
+
+7. Is this the story you remember? What's missing?
+8. Who was your rival? Do you want a rematch?
 
 ## After the session
 

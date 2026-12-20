@@ -12,3 +12,5 @@ export { factoryNations, nationOutlook, producersOf } from './outlook.js';
 export type { Opportunity, Outlook, PowerParts } from './outlook.js';
 export { RULES_V0_1, RULES_V0_2, RULESETS, rulesFor, rulesOf } from '../scenario/rulesets.js';
 export type { Ruleset } from '../scenario/rulesets.js';
+export { buildStory } from './story.js';
+export type { GameStory, StoryHighlight, StoryPair, StoryRound } from './story.js';

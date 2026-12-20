@@ -1182,3 +1182,61 @@ input {
     top: 100%;
   }
 }
+
+/* Story of the game (final reveal) */
+.story-highlights {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.story-highlights li {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.story-highlights b {
+  font-family: var(--serif);
+  font-size: 1.05em;
+}
+.story-chart {
+  margin: 0;
+}
+.story-chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.story-chart text {
+  font-size: 11px;
+  fill: var(--ink-2);
+}
+.story-chart .gridline {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.story-chart .axis {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+}
+.story-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 4px;
+}
+.story-round {
+  border-top: 1px solid var(--line);
+  padding: 6px 0;
+}
+.story-round summary {
+  cursor: pointer;
+  font-weight: 600;
+}

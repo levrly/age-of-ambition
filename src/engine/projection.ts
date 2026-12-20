@@ -7,6 +7,7 @@
 import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
 import { closeDomestic, submitDomesticOrders } from './domestic.js';
 import { nationOutlook, type Outlook } from './outlook.js';
+import { buildStory, type GameStory } from './story.js';
 import { rulesOf } from '../scenario/rulesets.js';
 import { available, availableCapacity, reserved } from './reservations.js';
 import type {
@@ -75,7 +76,7 @@ export interface Projection {
   events: GameEvent[];
   me: OwnNationView | null;
   /** Revealed only in FINAL: scores, objectives and every round record. */
-  final: { result: FinalResult; history: RoundRecord[] } | null;
+  final: { result: FinalResult; history: RoundRecord[]; story: GameStory } | null;
   /** Facilitator only. */
   facilitator: { game: Game; submissions: Record<'domestic' | 'military' | 'investment', NationId[]> } | null;
 }
@@ -127,7 +128,7 @@ export function projectFor(game: Game, viewer: Viewer): Projection {
     standings,
     events: g.events.filter((e) => visibleTo(e, viewer)),
     me: null,
-    final: g.phase === 'FINAL' && g.result ? { result: g.result, history: g.history } : null,
+    final: g.phase === 'FINAL' && g.result ? { result: g.result, history: g.history, story: buildStory(g) } : null,
     facilitator: null,
   };
   if (viewer === 'FACILITATOR') {

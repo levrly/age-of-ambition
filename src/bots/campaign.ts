@@ -51,6 +51,11 @@ export interface CampaignResult {
 }
 
 export function runCampaign(version: string, seed: number): CampaignResult {
+  return playCampaign(version, seed).result;
+}
+
+/** The same campaign, also returning the finished game (for the story screen and its tests). */
+export function playCampaign(version: string, seed: number): { result: CampaignResult; game: Game } {
   let game: Game = createGame(version);
   let counter = 0;
   const pers = Object.fromEntries(NATIONS.map((n) => [n, personalityFor(seed, n)])) as Record<NationId, ReturnType<typeof personalityFor>>;
@@ -168,5 +173,5 @@ export function runCampaign(version: string, seed: number): CampaignResult {
     res.scores[n] = game.result!.scores[n].total;
   }
   res.winners = game.result!.winners;
-  return res;
+  return { result: res, game };
 }
