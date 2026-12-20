@@ -27,6 +27,7 @@ npm run typecheck                              # tsc --noEmit
 npm run replay -- fixtures/economic-5r.json    # replays twice, prints fingerprints, rounds and final scores
 npm run replay -- fixtures/occupation-5r.json
 npm run fixtures                               # regenerates fixtures/*.json from fixtures/src/*.ts
+npm run play                                   # play alone against three computer players (opens http://localhost:5175)
 npm run room                                   # builds the client and starts the local room on http://localhost:5174
 npm run room:lan                               # same, reachable by other devices on your network
 npm run room -- --new --rules 0.1              # a new room under the original v0.1 rules (default for new rooms: 0.2)

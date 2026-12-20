@@ -126,6 +126,20 @@
         "5191"
       ],
       "port": 5191
+    },
+    {
+      "name": "solo-verify",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "scripts/play.ts",
+        "--port",
+        "5185",
+        "--dir",
+        ".room/solo-verify",
+        "--no-open"
+      ],
+      "port": 5185
     }
   ]
 }

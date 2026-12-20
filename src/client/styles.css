@@ -1244,3 +1244,94 @@ input {
   cursor: pointer;
   font-weight: 600;
 }
+
+/* Solo home screen and controls (Milestone 2) */
+.continue-card {
+  width: 100%;
+  margin: 14px 0 4px;
+  text-align: left;
+  border: 2px solid var(--ink);
+  border-left: 12px solid var(--c);
+  border-radius: 10px;
+  padding: 12px 16px;
+  background: #fff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.continue-card b {
+  font-family: var(--serif);
+  font-size: 1.3rem;
+}
+.continue-card span {
+  color: var(--ink-2);
+}
+.continue-card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.solo-h {
+  font-size: 1rem;
+  margin: 18px 0 0;
+}
+.earlier {
+  margin: 10px 0;
+}
+.earlier summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.earlier ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.earlier li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.flag-moment {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.flag-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.flag-form input {
+  width: min(340px, 50vw);
+}
+.flag-moment .notice {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  white-space: nowrap;
+  z-index: 5;
+}
+.banner.ok {
+  background: #bfe0c8;
+}
+.play-again {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.solo-home .pick small {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  font-size: 0.85rem;
+}

@@ -17,7 +17,8 @@
     "room": "vite build && tsx scripts/room.ts",
     "room:lan": "vite build && tsx scripts/room.ts --lan",
     "dev:client": "vite",
-    "campaigns": "tsx scripts/campaigns.ts"
+    "campaigns": "tsx scripts/campaigns.ts",
+    "play": "vite build && tsx scripts/play.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

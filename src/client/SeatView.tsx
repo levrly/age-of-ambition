@@ -11,6 +11,7 @@ import { DraftBaseline, matching, schedule, type Keyed } from './drafts.js';
 import { FlowBar, FlowWhatNow, harborWindow, OutlookPanel, StageTrack } from './Flow.js';
 import { HowToPlayButton, WhatNow } from './Guide.js';
 import { StoryPanels } from './Story.js';
+import { FlagMoment } from './Solo.js';
 import {
   ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
   RES_GLYPH, RES_LABEL, SHORT, Stepper, STOCK_KEYS, StockLine, TIER_LABEL,
@@ -34,6 +35,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
   const p = view.projection;
   const me = p.me!;
   const flow = view.flow;
+  const solo = !!flow?.solo;
   const tabFor = (ph: string) => (flow ? FLOW_TAB_FOR_PHASE : TAB_FOR_PHASE)[ph] ?? 'nation';
   const [tab, setTab] = useState<Tab>(tabFor(p.phase));
   useEffect(() => setTab(tabFor(p.phase)), [p.phase, p.round]);
@@ -86,19 +88,38 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
         {!flow && <ClockFace clock={view.clock} serverNow={serverNow} />}
         <div className="seatmeta">
           <HowToPlayButton rules={p.scenarioVersion} />
-          <button className="btn ghost small" onClick={() => setShowCode((s) => !s)}>
-            {showCode ? session.rejoinCode : 'Rejoin code'}
-          </button>
-          <button
-            className="btn ghost small"
-            onClick={() => {
-              if (confirm('Leave this seat on this tab? You can come back with your rejoin code.')) onLeave();
-            }}
-          >
-            Leave
-          </button>
+          {solo ? (
+            <>
+              <FlagMoment token={session.token} />
+              <button className="btn ghost small" title="Your game is saved. Continue it from the home screen." onClick={onLeave}>
+                Home
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="btn ghost small" onClick={() => setShowCode((s) => !s)}>
+                {showCode ? session.rejoinCode : 'Rejoin code'}
+              </button>
+              <button
+                className="btn ghost small"
+                onClick={() => {
+                  if (confirm('Leave this seat on this tab? You can come back with your rejoin code.')) onLeave();
+                }}
+              >
+                Leave
+              </button>
+            </>
+          )}
         </div>
       </header>
+      {solo && p.phase === 'FINAL' && (
+        <div className="banner ok play-again">
+          <span>The game is over. Your result and the story of the game are below.</span>
+          <button className="btn primary small" onClick={onLeave}>
+            Play again
+          </button>
+        </div>
+      )}
       {view.paused && <div className="banner warn">The facilitator has paused the game. Actions are on hold.</div>}
       {offline && <div className="banner err">Connection lost. Retrying…</div>}
       {flow ? (

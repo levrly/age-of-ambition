@@ -103,7 +103,12 @@ interface FlowState {
   /** `${round}:${nation}` for bots that have made their opening proposals this round. */
   botsProposed: string[];
   seed: number;
+  /** Solo game: one person against the computer, no clock (S2), computer level (S1). Absent in group rooms. */
+  solo?: { level: BotLevel };
 }
+
+/** Computer-player strength (decision S1). Steady is the original policy. */
+export type BotLevel = 'steady' | 'competitive';
 
 export interface RoomOptions {
   saveFile?: string;
@@ -115,6 +120,8 @@ export interface RoomOptions {
   rules?: string;
   /** v0.2 rooms: computer players take seats nobody has claimed (default true). */
   bots?: boolean;
+  /** v0.2 solo game: no clock, and the computer level. */
+  solo?: { level: BotLevel };
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -151,7 +158,7 @@ export class Room {
     this.saveFile = opts.saveFile;
     this.game = createGame(opts.rules ?? RULES_V0_1_VERSION);
     if (rulesFor(this.game.scenarioVersion).playerPhases === 'three') {
-      this.flow = { botsEnabled: opts.bots ?? true, ready: [], extended: [], queued: {}, notices: {}, botsProposed: [], seed: 1 + (randomBytes(2).readUInt16BE(0) % 9973) };
+      this.flow = { botsEnabled: opts.bots ?? true, ready: [], extended: [], queued: {}, notices: {}, botsProposed: [], seed: 1 + (randomBytes(2).readUInt16BE(0) % 9973), ...(opts.solo ? { solo: { ...opts.solo } } : {}) };
     }
     this.roomCode = opts.roomCode ?? code(randomBytes(8), 4);
     this.facilitatorKey = opts.facilitatorKey ?? this.secret(16);
@@ -234,6 +241,7 @@ export class Room {
       closable: this.timeUp(),
       stageSeconds: STAGE_SECONDS[stage],
       extendSeconds: EXTEND_SECONDS,
+      solo: f.solo ? { level: f.solo.level } : null,
     };
   }
 
@@ -428,6 +436,10 @@ export class Room {
 
   private startStageClock() {
     const secs = STAGE_SECONDS[stageOf(this.game.phase, this.game.round)];
+    if (this.flow?.solo) {
+      this.clock = { running: false, endsAt: null, remaining: secs }; // solo games have no clock (S2): Ready ends a phase
+      return;
+    }
     this.clockHeldByPause = secs > 0 && this.paused; // a phase closed during a pause starts its clock on resume
     this.clock = secs > 0 && !this.paused ? { running: true, endsAt: this.now() + secs * 1000, remaining: secs } : { running: false, endsAt: null, remaining: secs };
   }

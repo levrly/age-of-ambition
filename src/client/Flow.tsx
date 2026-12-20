@@ -89,8 +89,8 @@ export function FlowBar({ view, token, serverNow, me, unsaved = null }: { view: 
     );
   }
   return (
-    <div className={`flowbar ${closable ? 'timeup' : ''}`}>
-      <ClockFace clock={view.clock} serverNow={serverNow} />
+    <div className={`flowbar ${closable ? 'timeup' : ''} ${flow.solo ? 'solo' : ''}`}>
+      {!flow.solo && <ClockFace clock={view.clock} serverNow={serverNow} />}
       <div className="flowbar-text">
         <b>{STAGE_LABEL[flow.stage]}</b>
         <span className="flowbar-short muted small">
@@ -102,14 +102,18 @@ export function FlowBar({ view, token, serverNow, me, unsaved = null }: { view: 
             ? waitingOn.length
               ? `You are ready. Waiting for ${waitingOn.map((n) => SHORT[n]).join(', ')}.`
               : 'Everyone is ready.'
-            : `${flow.ready.length} of ${humans.length} player${humans.length === 1 ? '' : 's'} ready. The phase ends when everyone is ready${closable ? ', or now that time is up, when anyone closes it' : ''}.`}
-          {bots.length > 0 && ` Computer players (${bots.map((n) => SHORT[n]).join(', ')}) are always ready.`}
+            : flow.solo
+              ? 'No clock: take as long as you like. Press I\'m ready to move on.'
+              : `${flow.ready.length} of ${humans.length} player${humans.length === 1 ? '' : 's'} ready. The phase ends when everyone is ready${closable ? ', or now that time is up, when anyone closes it' : ''}.`}
+          {bots.length > 0 && !flow.solo && ` Computer players (${bots.map((n) => SHORT[n]).join(', ')}) are always ready.`}
         </span>
       </div>
       <div className="flowbar-actions">
-        <button className="btn ghost small" disabled={flow.extended.includes(me)} title="Each player can add time once per phase" onClick={() => call('/api/extend', {})}>
-          +{flow.extendSeconds}s
-        </button>
+        {!flow.solo && (
+          <button className="btn ghost small" disabled={flow.extended.includes(me)} title="Each player can add time once per phase" onClick={() => call('/api/extend', {})}>
+            +{flow.extendSeconds}s
+          </button>
+        )}
         {closable && (
           <button className="btn danger small" onClick={() => (unsaved ? setConfirming('orders-close') : close())}>
             Close the phase
@@ -210,11 +214,14 @@ export function FlowWhatNow({ view, me, goTo }: { view: RoomView; me: OwnNationV
           ? `You are short of ${o.shortages.map((s) => `${s.need - s.have} ${s.good}`).join(' and ')}. ${o.shortages.find((s) => s.good !== 'grain') ? 'Getting it lets every factory run.' : ''}`
           : 'You have what your factories and people need this round.',
         <>
-          Talk to the other players, then {link('trade', 'propose a trade')}. When both sides accept it locks, and it is delivered when this phase ends.{' '}
+          {flow.solo ? 'Answer any offers the computer players made you, or ' : 'Talk to the other players, then '}
+          {link('trade', 'propose a trade')}. When both sides accept it locks, and it is delivered when this phase ends.{' '}
           {rules.autoShipping ? 'Shipping is picked for you: the sender carries first, then the receiver.' : 'Goods need a carrier.'}
         </>,
         <>Optional: {link('harbors', 'request harbor rights')}. {harborWindow(p.round)}</>,
-        "Press I'm ready when you are done. The phase ends when every player is ready, or anyone can close it once the clock reaches 0:00.",
+        flow.solo
+          ? "Press I'm ready when you are done. The computer players answer your offers at once."
+          : "Press I'm ready when you are done. The phase ends when every player is ready, or anyone can close it once the clock reaches 0:00.",
       ];
       break;
     case 'ORDERS':

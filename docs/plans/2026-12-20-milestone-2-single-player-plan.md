@@ -1,6 +1,19 @@
 # Milestone 2 plan: single-player Meridian Strait
 
-December 20, 2026. Status: **proposed, waiting for Justin's go-ahead.** Nothing in this plan is built yet.
+December 20, 2026. Status: **approved** (Justin; design chat: "Approved. Proceed"; Manus brief "Get Justin playing").
+Implementation in progress.
+
+**Added at approval:**
+- **Start screen and lifecycle:** Start Solo, Continue and Play Again, with the old game archived and recoverable.
+  The group-game entry stays as a separate choice.
+- **Flag this moment:** one sentence, saved locally with the round, phase, nation, rules version, command-log position
+  and time.
+- **Three first-turn prompts** for the chosen nation.
+- **Fewer interruptions:** computer actions and accounting are automatic, and Results is short and skippable.
+- **Unsaved orders** are never approved or thrown away silently.
+- **The board** is a contained visual upgrade with a clear board-game identity: a small, coherent set of pieces designed
+  in Figma, not a large redesign.
+- **Next milestone:** checkpoints, rewind and branching, then the World Analyst.
 
 **Goal:** Justin can start a game alone, pick a nation, play all five rounds against three computer players on a
 board that's clear at a glance, and start again, without a facilitator or other people.

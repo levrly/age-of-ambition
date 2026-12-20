@@ -35,6 +35,8 @@ export interface FlowMeta {
   closable: boolean;
   stageSeconds: number;
   extendSeconds: number;
+  /** A solo game (one person, three computer players, no clock), with the computer level. */
+  solo: { level: 'steady' | 'competitive' } | null;
 }
 
 /** Private to one seat in a v0.2 room. */
@@ -51,4 +53,29 @@ export interface RoomView extends RoomMeta {
   seatFlow: SeatFlow | null;
   /** Facilitator only: rejoin codes for helping players, and the live fingerprint. */
   admin: { rejoinCodes: Record<NationId, string | null>; stateHash: string; commandCount: number; roomCode: string; joinUrls: string[] } | null;
+}
+
+// Solo games (npm run play).
+export interface SoloSummary {
+  code: string;
+  nation: NationId | null;
+  level: 'steady' | 'competitive';
+  round: number;
+  phase: string;
+  over: boolean;
+  /** Final National Power by nation, once the game is over. */
+  scores: Partial<Record<NationId, number>> | null;
+  commands: number;
+}
+
+export interface SoloStatus {
+  solo: true;
+  current: SoloSummary | null;
+  archive: (SoloSummary & { file: string })[];
+}
+
+export interface SoloSeat {
+  token: string;
+  rejoinCode: string;
+  nation: NationId;
 }

@@ -1,0 +1,147 @@
+/** Solo home screen: Continue, Start Solo (pick a nation), earlier games. Only shown by the solo launcher. */
+import { useState } from 'react';
+import type { NationId } from '../engine/types.js';
+import type { SoloStatus } from '../server/protocol.js';
+import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { api, ApiError, type Session } from './api.js';
+import { HowToPlayButton } from './Guide.js';
+import { COLOR, NATIONS, Notice, SHORT } from './ui.js';
+import { RULES_V0_2 } from '../scenario/rulesets.js';
+
+/** What each nation is like to play, from the public starting table. */
+export const PROFILE: Record<NationId, { has: string; needs: string }> = {
+  IRON: { has: '2 iron mines and a factory', needs: 'fuel for its factory, and food' },
+  MERIDIAN: { has: 'the biggest merchant fleet, 2 factories and the most capital', needs: 'iron and fuel for both factories' },
+  CONTINENTAL: { has: '2 farms and an iron mine', needs: 'a use for its grain and iron: no factory yet' },
+  AZHAR: { has: '2 oil wells and a farm', needs: 'buyers for its fuel: no factory yet' },
+};
+
+const STAGE_NAME: Record<string, string> = { LOBBY: 'starting', NEGOTIATE: 'Negotiate', ORDERS: 'Orders', RESULTS: 'Results', FINAL: 'finished' };
+
+export function SoloHome({ status, onPlay, refresh }: { status: SoloStatus; onPlay: (s: Session) => void; refresh: () => void }) {
+  const [nation, setNation] = useState<NationId | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const cur = status.current;
+  const inProgress = cur && !cur.over;
+
+  const go = async (path: string, body: object) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ token: string; rejoinCode: string; nation: NationId }>(path, null, body);
+      onPlay({ kind: 'seat', token: r.token, nation: r.nation, rejoinCode: r.rejoinCode });
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : String(e));
+      refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="join solo-home">
+      <div className="join-card">
+        <p className="eyebrow">Age of Ambition · solo</p>
+        <h1>Meridian Strait</h1>
+        <p className="lede">Four nations, two harbors, five rounds. You play one nation; the computer plays the other three by the same rules.</p>
+
+        {inProgress && (
+          <button className="continue-card" style={{ ['--c' as string]: COLOR[cur.nation ?? 'IRON'] }} disabled={busy} onClick={() => go('/api/solo/continue', {})}>
+            <b>Continue</b>
+            <span>
+              {cur.nation ? S.nations[cur.nation].name : 'Your game'} · round {cur.round} of {S.rounds} · {STAGE_NAME[cur.phase] ?? cur.phase}
+            </span>
+          </button>
+        )}
+
+        {cur && cur.over && (
+          <button className="continue-card" style={{ ['--c' as string]: COLOR[cur.nation ?? 'IRON'] }} disabled={busy} onClick={() => go('/api/solo/continue', {})}>
+            <b>Review your last game</b>
+            <span>
+              {cur.nation ? S.nations[cur.nation].name : 'Your game'} · finished
+              {cur.scores && cur.nation && ` · you scored ${Math.round((cur.scores[cur.nation] ?? 0) * 10) / 10}`}
+            </span>
+          </button>
+        )}
+
+        <h2 className="solo-h">{cur ? 'Or start a new game' : 'Start a game'}</h2>
+        <div className="nation-pick">
+          {NATIONS.map((n) => (
+            <button key={n} className={`pick ${nation === n ? 'on' : ''}`} style={{ ['--c' as string]: COLOR[n] }} onClick={() => setNation(n)}>
+              <b>{S.nations[n].name}</b>
+              <span>Has {PROFILE[n].has}.</span>
+              <small>Needs {PROFILE[n].needs}.</small>
+            </button>
+          ))}
+        </div>
+        {cur && nation && <Notice kind="info">{inProgress ? 'Your game in progress' : 'Your last game'} is kept under Earlier games, and you can reopen it there.</Notice>}
+        {err && <Notice kind="err">{err}</Notice>}
+        <div className="join-actions">
+          <button className="btn primary" disabled={!nation || busy} onClick={() => go('/api/solo/start', { nation, level: 'steady' })}>
+            {nation ? `Play as ${S.nations[nation].name}` : 'Pick a nation'}
+          </button>
+          <HowToPlayButton className="btn ghost" rules={RULES_V0_2.version} />
+        </div>
+
+        {status.archive.length > 0 && (
+          <details className="earlier">
+            <summary>Earlier games ({status.archive.length})</summary>
+            <ul>
+              {status.archive.map((a) => (
+                <li key={a.file}>
+                  <span>
+                    {a.nation ? SHORT[a.nation] : '?'} · {a.over ? 'finished' : `round ${a.round}, ${STAGE_NAME[a.phase] ?? a.phase}`}
+                    {a.scores && a.nation && ` · you scored ${Math.round((a.scores[a.nation] ?? 0) * 10) / 10}`}
+                  </span>
+                  <button className="btn ghost small" disabled={busy} onClick={() => go('/api/solo/restore', { file: a.file })}>
+                    {a.over ? 'Review' : 'Reopen'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        <p className="muted small">Playing with other people? Run <code>npm run room</code> for a group game.</p>
+      </div>
+    </div>
+  );
+}
+
+/** "Flag this moment": one sentence, saved on this machine with the round, phase and game position. */
+export function FlagMoment({ token }: { token: string }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const save = async () => {
+    try {
+      await api('/api/solo/flag', token, { note });
+      setMsg({ kind: 'ok', text: 'Flagged. Saved with this exact moment of the game.' });
+      setNote('');
+      setOpen(false);
+      setTimeout(() => setMsg(null), 4000);
+    } catch (e) {
+      setMsg({ kind: 'err', text: (e as Error).message });
+    }
+  };
+  return (
+    <div className="flag-moment">
+      {!open ? (
+        <button className="btn ghost small" onClick={() => setOpen(true)} title="Note something that felt wrong, confusing or great. It is saved with the game position.">
+          ⚑ Flag this moment
+        </button>
+      ) : (
+        <div className="flag-form">
+          <input autoFocus value={note} maxLength={1000} placeholder="What did you notice? One sentence is enough." onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && note.trim() && save()} />
+          <button className="btn primary small" disabled={!note.trim()} onClick={save}>
+            Save
+          </button>
+          <button className="btn ghost small" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+    </div>
+  );
+}

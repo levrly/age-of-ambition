@@ -6,6 +6,8 @@ import { api, ApiError, clearSession, loadSession, saveSession, useRoom, type Se
 import { FacilitatorView } from './FacilitatorView.js';
 import { HowToPlayButton } from './Guide.js';
 import { SeatView } from './SeatView.js';
+import { SoloHome } from './Solo.js';
+import type { SoloStatus } from '../server/protocol.js';
 import { COLOR, NATIONS, Notice } from './ui.js';
 
 function takeFacilitatorKeyFromHash(): Session | null {
@@ -31,6 +33,13 @@ export function App() {
   }, []);
   const room = useRoom(session, lost);
 
+  // A solo server (npm run play) answers /api/solo/status; a group room does not.
+  const [solo, setSolo] = useState<SoloStatus | null | undefined>(undefined);
+  const loadSolo = useCallback(() => {
+    api<SoloStatus & { ok: true }>('/api/solo/status').then(setSolo, () => setSolo(null));
+  }, []);
+  useEffect(loadSolo, [loadSolo, session]);
+
   // Opening the facilitator link in a tab already on this page changes only the #fragment (no reload).
   useEffect(() => {
     const onHash = () => {
@@ -44,6 +53,19 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
+  if (solo === undefined && !session) return <div className="loading"><p>Loading…</p></div>;
+  if (solo && !session)
+    return (
+      <SoloHome
+        status={solo}
+        refresh={loadSolo}
+        onPlay={(s) => {
+          saveSession(s);
+          setLostMsg(null);
+          setSession(s);
+        }}
+      />
+    );
   if (!session)
     return (
       <Join

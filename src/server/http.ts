@@ -8,6 +8,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { DomesticOrders, Phase } from '../engine/types.js';
 import type { CommandRequest, Room, RoomResult } from './room.js';
+import type { SoloHost } from './solo.js';
 
 const MAX_BODY = 64 * 1024;
 const TYPES: Record<string, string> = {
@@ -86,8 +87,13 @@ function serveStatic(root: string, urlPath: string, res: ServerResponse) {
   createReadStream(file).pipe(res);
 }
 
-export function createRoomServer(room: Room, opts: { clientDir: string; log?: (line: string) => void }): Server {
+/**
+ * Serve one room (a group game), or, with `solo`, whichever solo game is current. The solo controls
+ * (/api/solo/...) exist only on a solo server, which the launcher binds to this machine alone.
+ */
+export function createRoomServer(fixed: Room | null, opts: { clientDir: string; log?: (line: string) => void; solo?: SoloHost }): Server {
   const log = opts.log ?? (() => {});
+  const solo = opts.solo;
   return createServer(async (req, res) => {
     let url: URL;
     try {
@@ -102,6 +108,19 @@ export function createRoomServer(room: Room, opts: { clientDir: string; log?: (l
         return serveStatic(opts.clientDir, path, res);
       }
       const token = bearer(req);
+      if (solo && path.startsWith('/api/solo/')) {
+        if (req.method === 'GET' && path === '/api/solo/status') return send(res, 200, { ok: true, ...solo.status() });
+        if (req.method === 'GET' && path === '/api/solo/flags') return send(res, 200, { ok: true, flags: solo.flags() });
+        if (req.method !== 'POST') return send(res, 405, { ok: false, code: 'METHOD', message: 'Method not allowed' });
+        const body = await readJson(req);
+        if (path === '/api/solo/start') return reply(res, solo.start(String(body['nation'] ?? ''), String(body['level'] ?? 'steady')));
+        if (path === '/api/solo/continue') return reply(res, solo.continue());
+        if (path === '/api/solo/restore') return reply(res, solo.restore(String(body['file'] ?? '')));
+        if (path === '/api/solo/flag') return reply(res, solo.flag(token, String(body['note'] ?? '')));
+        return send(res, 404, { ok: false, code: 'NOT_FOUND', message: 'Unknown endpoint' });
+      }
+      const room = solo ? solo.room : fixed;
+      if (!room) return send(res, 401, { ok: false, code: 'NO_GAME', message: 'No game in progress. Start one from the home screen.' });
       if (req.method === 'GET') {
         if (path === '/api/lobby') return send(res, 200, { ok: true, ...room.meta() });
         if (path === '/api/state') {
