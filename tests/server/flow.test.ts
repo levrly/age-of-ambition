@@ -58,6 +58,21 @@ describe('v0.2 room flow', () => {
     expect(r.commands.some((c) => c.command.actor === 'MERIDIAN' && c.command.type === 'ACCEPT_TRADE')).toBe(true);
   });
 
+  it('has a computer player decline, not retry, a trade it cannot ship', () => {
+    const r = room();
+    const az = seat(r, 'AZHAR');
+    cmd(r, r.facilitatorKey, 'ADVANCE_PHASE');
+    // Neither side has any free shipping left this round.
+    for (const n of ['AZHAR', 'MERIDIAN'] as const) r.game.nations[n].shipping.used = r.game.nations[n].shipping.capacity;
+    expect(cmd(r, az, 'PROPOSE_TRADE', { counterparty: 'MERIDIAN', give: { fuel: 2 }, receive: { capital: 2 } })).toMatchObject({ accepted: true });
+    const t = r.game.trades.find((x) => x.proposer === 'AZHAR')!;
+    expect(t.status).toBe('DECLINED');
+    for (let i = 0; i < 5; i++) r.runBots();
+    const tries = r.commands.filter((c) => c.command.actor === 'MERIDIAN' && c.command.type === 'ACCEPT_TRADE');
+    expect(tries).toHaveLength(1);
+    expect(tries[0]!.expectReject).toBe('INSUFFICIENT_CAPACITY');
+  });
+
   it('closes a phase when every seated player is Ready, and runs the hidden engine phases', () => {
     const r = room();
     const az = seat(r, 'AZHAR');

@@ -429,7 +429,12 @@ export class Room {
   private botStep(n: NationId, step: BotStep) {
     const f = this.flow!;
     const d = botDecide(projectFor(this.game, n), step, personalityFor(f.seed, n), f.seed, this.players());
-    for (const c of d.commands) this.applyAs(n, c.type, 'payload' in c ? c.payload : undefined);
+    for (const c of d.commands) {
+      const r = this.applyAs(n, c.type, 'payload' in c ? c.payload : undefined);
+      // A computer player can't see its partner's free shipping or uncommitted goods. When its acceptance is
+      // refused, it declines the trade, as a person would, instead of retrying it on every tick.
+      if (!r.accepted && c.type === 'ACCEPT_TRADE') this.applyAs(n, 'DECLINE_TRADE', c.payload);
+    }
     return d.commands.length;
   }
 
