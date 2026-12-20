@@ -6,3 +6,5 @@ export type { Fixture, FixtureCommand, ReplayResult } from './replay.js';
 export * from './scoring.js';
 export * from './types.js';
 export { InvariantError, RuleError } from './util.js';
+export { previewDomestic, projectFor, visibleTo } from './projection.js';
+export type { DomesticPreview, OwnNationView, Projection, PublicHarborView, PublicNationView, Viewer } from './projection.js';
