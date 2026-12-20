@@ -56,7 +56,7 @@ function Chip({ x, y, icon, n }: { x: number; y: number; icon: Resource | 'capit
 }
 const chipWidth = (n: number) => 26 + String(n).length * 8 + 8;
 
-function Token({ x, y, n }: { x: number; y: number; n: NationId }) {
+export function Token({ x, y, n }: { x: number; y: number; n: NationId }) {
   return (
     <g transform={`translate(${x} ${y})`}>
       <rect x="2" y="2" width="16" height="16" rx="3.5" fill="var(--ink)" />
@@ -156,16 +156,28 @@ function rightLabel(t: Tier) {
   return { ORDINARY: 'ORDINARY', SECURED: 'SECURED', PREFERENTIAL: 'PREFERENTIAL', PRIMARY: 'PRIMARY' }[t];
 }
 
-function Harbor({ p, h, onClick, selected }: { p: Projection; h: HarborId; onClick: () => void; selected: boolean }) {
+/** A harbor medallion. The atlas places it with `at` and `scale`; the strait board uses its own layout. */
+export function Harbor({ p, h, onClick, selected, at, scale }: { p: Projection; h: HarborId; onClick: () => void; selected: boolean; at?: { x: number; y: number }; scale?: number }) {
   const hb = p.harbors[h];
-  const { x, y } = HPOS[h];
+  const { x, y } = at ?? HPOS[h];
   const occ = hb.control === 'NEUTRAL' ? null : hb.control;
   const damaged = hb.condition === 'DISRUPTED';
   const live = hb.rights.filter((r) => r.status === 'ACTIVE' || r.status === 'SCHEDULED');
   const stationed = NATIONS.map((n) => ({ n, c: p.nations[n].groups[h] })).filter((g) => g.c > 0);
   const face = damaged ? 'var(--damaged)' : occ ? COLOR[occ] : 'var(--brass-light)';
   return (
-    <g className={`harbor-piece ${selected ? 'selected' : ''}`} role="button" tabIndex={0} aria-label={`${hb.name} harbor`} onClick={onClick} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick()}>
+    <g
+      className={`harbor-piece ${selected ? 'selected' : ''}`}
+      role="button"
+      tabIndex={0}
+      aria-label={`${hb.name} harbor`}
+      transform={scale ? `translate(${x} ${y}) scale(${scale}) translate(${-x} ${-y})` : undefined}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick()}
+    >
       {selected && <circle cx={x} cy={y} r="48" fill="none" stroke="var(--ink)" strokeWidth="3" strokeDasharray="7 5" />}
       <circle cx={x} cy={y} r="38" fill="var(--brass)" stroke="var(--ink)" strokeWidth="2" />
       <circle cx={x} cy={y} r="30" fill={face} stroke="var(--ink)" strokeWidth="1.5" />
@@ -308,7 +320,7 @@ export function BoardMap({
 
 export { rightTiming };
 
-function HarborCard({ p, me, h, send, goTo, onClose }: { p: Projection; me: OwnNationView | null; h: HarborId; send?: Send; goTo?: (t: 'harbors' | 'orders') => void; onClose: () => void }) {
+export function HarborCard({ p, me, h, send, goTo, onClose }: { p: Projection; me: OwnNationView | null; h: HarborId; send?: Send; goTo?: (t: 'harbors' | 'orders') => void; onClose: () => void }) {
   const hb = p.harbors[h];
   const [bid, setBid] = useState<number>(S.tiers.PREFERENTIAL.minBid!);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -321,8 +333,15 @@ function HarborCard({ p, me, h, send, goTo, onClose }: { p: Projection; me: OwnN
   const verb = standing ? 'Replace request' : 'Request';
   const status = [occ ? `Held by ${SHORT[occ]}` : 'Neutral', hb.condition === 'DISRUPTED' ? 'damaged' : null, ...live.map((r) => `${SHORT[r.holder]} ${r.tier.toLowerCase()} to round ${r.endRound}`)].filter(Boolean).join(' · ');
 
-  const request = async (tier: Tier, amount: number) => {
-    if (!send) return;
+  const [review, setReview] = useState<{ tier: Tier; amount: number } | null>(null);
+  const request = (tier: Tier, amount: number) => {
+    setMsg(null);
+    setReview({ tier, amount });
+  };
+  const confirm = async () => {
+    if (!send || !review) return;
+    const { tier, amount } = review;
+    setReview(null);
     const r = await send('SUBMIT_HARBOR_REQUEST' as never, { harbor: h, tier, amount });
     setMsg(r.accepted ? { ok: true, text: `Request saved: ${tier.toLowerCase()} for ${amount} capital. It is decided when Negotiate ends.` } : { ok: false, text: r.message ?? 'Refused' });
   };
@@ -404,13 +423,32 @@ function HarborCard({ p, me, h, send, goTo, onClose }: { p: Projection; me: OwnN
           {r.action}
         </div>
       ))}
+      {review && (
+        <div className="review-box" role="group" aria-label="Review request">
+          <b>Review: {review.tier.toLowerCase()} {S.tiers[review.tier].exclusive ? 'concession bid' : 'access'} at {hb.name}</b>
+          <span>
+            {review.amount} capital is set aside now{standing ? `, replacing your ${standing.tier.toLowerCase()} request for ${standing.amount}` : ''}. It is
+            spent only if the request is granted when Negotiate ends; otherwise it comes back.
+          </span>
+          <small>{rightTiming(p.round, review.tier).text}</small>
+          {S.tiers[review.tier].exclusive && <small>Exclusive: the highest bid wins; ties go to the earlier bid.</small>}
+          <span className="review-actions">
+            <button className="btn ghost small" onClick={() => setReview(null)}>
+              Back
+            </button>
+            <button className="btn primary small" onClick={confirm}>
+              Confirm request
+            </button>
+          </span>
+        </div>
+      )}
       {msg && <Notice kind={msg.ok ? 'ok' : 'err'}>{msg.text}</Notice>}
       <footer>Costs and timing come from the rules. Nothing is spent until a request is decided.</footer>
     </div>
   );
 }
 
-function NationCard({ p, me, n, goTo, tradeWith, onClose }: { p: Projection; me: OwnNationView | null; n: NationId; goTo?: (t: 'trade' | 'nation') => void; tradeWith?: (n: NationId) => void; onClose: () => void }) {
+export function NationCard({ p, me, n, goTo, tradeWith, onClose }: { p: Projection; me: OwnNationView | null; n: NationId; goTo?: (t: 'trade' | 'nation') => void; tradeWith?: (n: NationId) => void; onClose: () => void }) {
   const start = S.nations[n];
   const mine = me?.id === n;
   const g = p.nations[n].groups;

@@ -19,6 +19,7 @@
   "include": [
     "./**/*.ts",
     "./**/*.tsx",
-    "../../tests/client/board.test.ts"
+    "../../tests/client/board.test.ts",
+    "../../tests/client/atlas.test.ts"
   ]
 }

@@ -1,0 +1,56 @@
+/** The atlas renders each scale from the live projection, with real harbor actions and no rival secrets. */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { Atlas } from '../../src/client/Atlas.js';
+import { createGame } from '../../src/engine/engine.js';
+import { projectFor } from '../../src/engine/projection.js';
+import { initialNav, openSite, select, zoomToRegion } from '../../src/map/nav.js';
+import { NATION_IDS } from '../../src/scenario/meridian-strait.v0_1.js';
+import { RULES_V0_2 } from '../../src/scenario/rulesets.js';
+
+const render = (g: ReturnType<typeof createGame>, n: (typeof NATION_IDS)[number], initial = initialNav()) => {
+  const p = projectFor(g, n);
+  return renderToStaticMarkup(createElement(Atlas, { p, me: p.me, initial }));
+};
+
+describe('atlas', () => {
+  it('world scale shows independent countries, frontiers and the scenario region', () => {
+    const html = render(createGame(RULES_V0_2.version), 'IRON', initialNav('world'));
+    expect(html).toContain('Valen Republic');
+    expect(html).toContain('Southern Wilds (frontier)');
+    expect(html).toContain('Meridian Strait · current scenario');
+    expect(html).toContain('aria-current="location">World<');
+  });
+
+  it('Maravia close up shows the engine harbor actions with real costs', () => {
+    const g = createGame(RULES_V0_2.version);
+    const html = render(g, 'MERIDIAN', openSite(zoomToRegion(initialNav('world')), 'MARAVIA'));
+    expect(html).toContain('Maravia harbor');
+    expect(html).toContain('Secured access');
+    expect(html).toContain('3 capital');
+    expect(html).toContain('>Meridian Strait<');
+    expect(html).toContain('aria-current="location">Maravia<');
+  });
+
+  it('labels systems that do not exist yet as planned', () => {
+    const s = select(initialNav(), { kind: 'country', id: 'VALEN' });
+    expect(render(createGame(RULES_V0_2.version), 'AZHAR', s)).toContain('Diplomacy with independent countries is not part of this scenario yet.');
+    const f = select(initialNav(), { kind: 'country', id: 'WILDS' });
+    expect(render(createGame(RULES_V0_2.version), 'AZHAR', f)).toContain('Exploration and settlement are not part of this scenario yet.');
+  });
+
+  for (const n of NATION_IDS) {
+    it(`renders the same for ${n} whatever rivals privately hold`, () => {
+      const g = createGame(RULES_V0_2.version);
+      const h = structuredClone(g);
+      for (const r of NATION_IDS.filter((x) => x !== n)) {
+        h.nations[r].inventory.fuel += 7;
+        h.nations[r].inventory.capital = 0;
+      }
+      const at = openSite(initialNav(), 'ESTORIA');
+      expect(render(h, n)).toBe(render(g, n));
+      expect(render(h, n, at)).toBe(render(g, n, at));
+    });
+  }
+});

@@ -13,6 +13,7 @@ import { HowToPlayButton, WhatNow } from './Guide.js';
 import { StoryPanels } from './Story.js';
 import { FirstMovesPanel, FlagMoment, RewindControl } from './Solo.js';
 import { BoardMap } from './BoardMap.js';
+import { Atlas } from './Atlas.js';
 import { AnalystPanel } from './Analyst.js';
 import {
   ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
@@ -56,6 +57,11 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
   const [showCode, setShowCode] = useState(false);
   // A click on a nation on the board opens the trade form with that nation chosen.
   const [tradeWith, setTradeWith] = useState<{ n: NationId; at: number } | null>(null);
+  const [boardView, setBoardViewState] = useState<'atlas' | 'classic'>(() => (localStorage.getItem('meridian.board') === 'classic' ? 'classic' : 'atlas'));
+  const setBoardView = (v: 'atlas' | 'classic') => {
+    setBoardViewState(v);
+    localStorage.setItem('meridian.board', v);
+  };
   // Unsaved Orders-phase changes, so Ready and Close can offer to save them first.
   const [ordersDirty, setOrdersDirty] = useState(false);
   const saveOrdersRef = useRef<(() => Promise<boolean>) | null>(null);
@@ -142,6 +148,26 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
 
       {flow && (
         <section className="board-row">
+          <div className="board-switch" role="group" aria-label="Board view">
+            <button className={`btn small ${boardView === 'atlas' ? 'primary' : 'ghost'}`} onClick={() => setBoardView('atlas')}>
+              Atlas
+            </button>
+            <button className={`btn small ${boardView === 'classic' ? 'primary' : 'ghost'}`} onClick={() => setBoardView('classic')}>
+              Strait board
+            </button>
+          </div>
+          {boardView === 'atlas' ? (
+            <Atlas
+              p={p}
+              me={me}
+              send={send as never}
+              goTo={goTo}
+              tradeWith={(n) => {
+                setTradeWith({ n, at: Date.now() });
+                goTo('trade');
+              }}
+            />
+          ) : (
           <BoardMap
             p={p}
             me={me}
@@ -152,6 +178,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
               goTo('trade');
             }}
           />
+          )}
         </section>
       )}
       <main className="layout">
