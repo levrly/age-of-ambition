@@ -4,6 +4,7 @@ import type { RoomMeta } from '../server/protocol.js';
 import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
 import { api, ApiError, clearSession, loadSession, saveSession, useRoom, type Session } from './api.js';
 import { FacilitatorView } from './FacilitatorView.js';
+import { HowToPlayButton } from './Guide.js';
 import { SeatView } from './SeatView.js';
 import { COLOR, NATIONS, Notice } from './ui.js';
 
@@ -91,14 +92,14 @@ function Join({ onJoined, message }: { onJoined: (s: Session) => void; message: 
   }, []);
 
   const submit = async () => {
-    if (!nation) return;
+    if (mode === 'join' && !nation) return;
     setBusy(true);
     setErr(null);
     try {
       const r =
         mode === 'join'
           ? await api<{ token: string; rejoinCode: string; nation: NationId }>('/api/join', null, { roomCode: code, nation })
-          : await api<{ token: string; rejoinCode: string; nation: NationId }>('/api/rejoin', null, { roomCode: code, nation, rejoinCode: rejoin });
+          : await api<{ token: string; rejoinCode: string; nation: NationId }>('/api/rejoin', null, { roomCode: code, rejoinCode: rejoin });
       onJoined({ kind: 'seat', token: r.token, nation: r.nation, rejoinCode: r.rejoinCode });
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : String(e));
@@ -119,10 +120,10 @@ function Join({ onJoined, message }: { onJoined: (s: Session) => void; message: 
           Room code
           <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="from the facilitator" maxLength={8} autoFocus />
         </label>
-        <div className="nation-pick">
+        {mode === 'join' && <div className="nation-pick">
           {NATIONS.map((n) => {
             const taken = claimed(n);
-            const selectable = mode === 'rejoin' ? taken : !taken;
+            const selectable = !taken;
             return (
               <button key={n} className={`pick ${nation === n ? 'on' : ''}`} style={{ ['--c' as string]: COLOR[n] }} disabled={!selectable} onClick={() => setNation(n)}>
                 <b>{S.nations[n].name}</b>
@@ -131,17 +132,17 @@ function Join({ onJoined, message }: { onJoined: (s: Session) => void; message: 
               </button>
             );
           })}
-        </div>
+        </div>}
         {mode === 'rejoin' && (
           <label className="field">
-            Rejoin code for that seat
-            <input value={rejoin} onChange={(e) => setRejoin(e.target.value.toUpperCase())} maxLength={8} />
+            Your rejoin code
+            <input value={rejoin} onChange={(e) => setRejoin(e.target.value.toUpperCase())} maxLength={8} placeholder="shown on your seat, or ask the facilitator" />
           </label>
         )}
         {err && <Notice kind="err">{err}</Notice>}
         <div className="join-actions">
-          <button className="btn primary" disabled={busy || !nation || !code} onClick={submit}>
-            {mode === 'join' ? 'Take this seat' : 'Move my seat to this tab'}
+          <button className="btn primary" disabled={busy || !code || (mode === 'join' ? !nation : rejoin.trim().length < 4)} onClick={submit}>
+            {mode === 'join' ? 'Take this seat' : 'Get my seat back'}
           </button>
           <button
             className="btn ghost"
@@ -155,7 +156,8 @@ function Join({ onJoined, message }: { onJoined: (s: Session) => void; message: 
           </button>
         </div>
         {!lobby && <p className="muted small">Waiting for the room server…</p>}
-        <p className="muted small">Each seat is controlled by one tab at a time. A refresh keeps your seat. To move to another tab or device, use the rejoin code shown in your seat.</p>
+        <HowToPlayButton className="btn ghost" />
+        <p className="muted small">Each seat is controlled by one tab at a time. A refresh keeps your seat. To move to another tab or device, choose "I already have a seat" and enter your rejoin code. The facilitator can see every code.</p>
       </div>
     </div>
   );

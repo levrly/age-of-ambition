@@ -43,6 +43,9 @@ describe('Seats and session tokens', () => {
     // A second tab cannot take a claimed seat (no duplicate seat control).
     expect(room.join('ABCD', 'IRON')).toMatchObject({ ok: false, code: 'SEAT_TAKEN', status: 409 });
     expect(room.rejoin('ABCD', 'IRON', 'WRONG1')).toMatchObject({ ok: false, code: 'BAD_REJOIN_CODE' });
+    // The code alone finds its seat; a nation that does not match the code is refused.
+    expect(room.rejoin('ABCD', 'AZHAR', first.rejoinCode)).toMatchObject({ ok: false, code: 'BAD_REJOIN_CODE' });
+    expect(room.rejoin('ABCD', '', first.rejoinCode)).toMatchObject({ ok: true, nation: 'IRON' });
     // Reattaching moves control: the old tab's token stops working.
     const moved = room.rejoin('ABCD', 'IRON', first.rejoinCode);
     expect(moved.ok).toBe(true);

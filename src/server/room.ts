@@ -126,22 +126,27 @@ export class Room {
     if (!seat) return err(400, 'BAD_NATION', 'Unknown nation');
     if (seat.token) return err(409, 'SEAT_TAKEN', `${seat.nation} is already taken. Use its rejoin code to move it to this tab.`);
     seat.token = this.secret(16);
-    seat.rejoinCode = code(randomBytes(8), 6);
+    do seat.rejoinCode = code(randomBytes(8), 6);
+    while (this.seats.some((o) => o !== seat && o.rejoinCode === seat.rejoinCode));
     seat.lastSeen = this.now();
     this.touch();
     return { ok: true, token: seat.token, rejoinCode: seat.rejoinCode, nation: seat.nation };
   }
 
-  /** Move a seat to a new tab or device. The old token stops working, so only one tab controls a seat. */
+  /**
+   * Move a seat to a new tab or device. The old token stops working, so only one tab controls a seat.
+   * Rejoin codes are unique within the room, so the code alone finds the seat; a nation, if given, must match.
+   */
   rejoin(roomCode: string, nation: string, rejoinCode: string): RoomResult<{ token: string; rejoinCode: string; nation: NationId }> {
     if (String(roomCode).trim().toUpperCase() !== this.roomCode) return err(403, 'BAD_ROOM_CODE', 'That room code is not right');
-    const seat = this.seats.find((s) => s.nation === nation);
-    if (!seat) return err(400, 'BAD_NATION', 'Unknown nation');
-    if (!seat.rejoinCode || String(rejoinCode).trim().toUpperCase() !== seat.rejoinCode) return err(403, 'BAD_REJOIN_CODE', 'That rejoin code is not right');
+    const wanted = String(rejoinCode).trim().toUpperCase();
+    const seat = wanted ? this.seats.find((s) => s.rejoinCode === wanted) : undefined;
+    if (!seat) return err(403, 'BAD_REJOIN_CODE', 'That rejoin code is not right. Each nation has its own code: ask the facilitator, who can see them all.');
+    if (nation && seat.nation !== nation) return err(403, 'BAD_REJOIN_CODE', `That code is not for ${nation}. Ask the facilitator for the right one.`);
     seat.token = this.secret(16);
     seat.lastSeen = this.now();
     this.touch();
-    return { ok: true, token: seat.token, rejoinCode: seat.rejoinCode, nation: seat.nation };
+    return { ok: true, token: seat.token, rejoinCode: wanted, nation: seat.nation };
   }
 
   // ---------------- views ----------------

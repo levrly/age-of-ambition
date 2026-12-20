@@ -4,6 +4,7 @@ import type { Game, NationId } from '../engine/types.js';
 import type { RoomView } from '../server/protocol.js';
 import { api, type CommandOutcome, type Session } from './api.js';
 import { Board } from './Board.js';
+import { FacilitatorWhatNow, HowToPlayButton } from './Guide.js';
 import { FinalTab, News } from './SeatView.js';
 import { ActionButton, ClockFace, harborName, HARBORS, NationChip, NATIONS, Notice, Panel, PHASE_LABEL, PhaseTrack, SHORT, StockLine } from './ui.js';
 
@@ -86,6 +87,7 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
         <PhaseTrack round={p.round} phase={p.phase} />
         <ClockFace clock={view.clock} serverNow={serverNow} />
         <div className="seatmeta">
+          <HowToPlayButton />
           <button className="btn ghost small" onClick={onLeave}>
             Sign out
           </button>
@@ -97,6 +99,7 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
       <main className="layout">
         <div className="col-left">
           <Panel title={`${PHASE_LABEL[p.phase]} · round ${p.round}`} className="control">
+            <FacilitatorWhatNow phase={p.phase} />
             {waiting.map((w) => (
               <Notice key={w} kind="warn">
                 {w}
@@ -182,6 +185,7 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
                 })}
               </tbody>
             </table>
+            <p className="muted small">If a player loses their seat (closed tab, new device), give them the rejoin code for their nation. They choose "I already have a seat" and type it in.</p>
           </Panel>
 
           <Panel

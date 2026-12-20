@@ -6,6 +6,7 @@ import type { RoomView } from '../server/protocol.js';
 import { BUILD_KINDS, MERIDIAN_STRAIT_V0_1 as S, TIERS } from '../scenario/meridian-strait.v0_1.js';
 import { api, type CommandOutcome, type Session } from './api.js';
 import { Board } from './Board.js';
+import { HowToPlayButton, WhatNow } from './Guide.js';
 import {
   ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
   RES_GLYPH, RES_LABEL, SHORT, Stepper, STOCK_KEYS, StockLine, TIER_LABEL,
@@ -29,6 +30,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
   const [tab, setTab] = useState<Tab>(TAB_FOR_PHASE[p.phase] ?? 'nation');
   useEffect(() => setTab(TAB_FOR_PHASE[p.phase] ?? 'nation'), [p.phase, p.round]);
   const [showCode, setShowCode] = useState(false);
+  const seated = view.seats.filter((x) => x.claimed).map((x) => x.nation);
 
   const tabs: [Tab, string, boolean][] = [
     ['nation', 'Nation', true],
@@ -53,6 +55,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
         <PhaseTrack round={p.round} phase={p.phase} />
         <ClockFace clock={view.clock} serverNow={serverNow} />
         <div className="seatmeta">
+          <HowToPlayButton />
           <button className="btn ghost small" onClick={() => setShowCode((s) => !s)}>
             {showCode ? session.rejoinCode : 'Rejoin code'}
           </button>
@@ -68,9 +71,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
       </header>
       {view.paused && <div className="banner warn">The facilitator has paused the game. Actions are on hold.</div>}
       {offline && <div className="banner err">Connection lost. Retrying…</div>}
-      <div className="phase-banner">
-        <b>{PHASE_LABEL[p.phase]}</b> — {phaseHint(p)}
-      </div>
+      <WhatNow p={p} me={me} seated={seated} goTo={setTab} />
 
       <main className="layout">
         <div className="col-left">
@@ -91,7 +92,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
               ))}
           </nav>
           {tab === 'nation' && <NationTab p={p} me={me} />}
-          {tab === 'trade' && <TradeTab p={p} me={me} send={send} />}
+          {tab === 'trade' && <TradeTab p={p} me={me} send={send} seated={seated} />}
           {tab === 'harbors' && <HarborsTab p={p} me={me} send={send} />}
           {tab === 'domestic' && <DomesticTab p={p} me={me} send={send} token={session.token} />}
           {tab === 'orders' && <OrdersTab p={p} me={me} send={send} />}
@@ -100,23 +101,6 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
       </main>
     </div>
   );
-}
-
-function phaseHint(p: Projection): string {
-  switch (p.phase) {
-    case 'BRIEFING':
-      return 'production is in and capacity is reset. Read the news; the facilitator opens diplomacy.';
-    case 'DIPLOMACY':
-      return 'propose and lock trades, and bid for harbor agreements. Locked trades settle when the phase closes.';
-    case 'DOMESTIC':
-      return 'choose factories and grain sales. Upkeep is paid in your payment order when the phase closes.';
-    case 'ORDERS':
-      return 'send task groups and order builds. Fuel and costs are paid when the phase closes.';
-    case 'RESOLUTION':
-      return 'contests, restorations and reversions are resolved. Round record written.';
-    case 'FINAL':
-      return 'the campaign is over. National Power and objectives are revealed.';
-  }
 }
 
 // ---------------- Nation ----------------
@@ -350,10 +334,12 @@ function StockEditor({ value, onChange, max, label }: { value: Stock; onChange: 
   );
 }
 
-function TradeTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Send }) {
+function TradeTab({ p, me, send, seated }: { p: Projection; me: OwnNationView; send: Send; seated: NationId[] }) {
   const live = p.phase === 'DIPLOMACY';
   const others = NATIONS.filter((n) => n !== me.id);
-  const [cp, setCp] = useState<NationId>(others[0]!);
+  const [cp, setCp] = useState<NationId | ''>('');
+  const noPlayer = (n: NationId) => !seated.includes(n);
+  const tag = (n: NationId) => (noPlayer(n) ? ' (no player)' : '');
   const [give, setGive] = useState<Stock>(ZERO);
   const [receive, setReceive] = useState<Stock>(ZERO);
   const [carrier, setCarrier] = useState<NationId | ''>('');
@@ -364,6 +350,9 @@ function TradeTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Sen
   const empty = units === 0 && give.capital === 0 && receive.capital === 0;
   const third = carrier && carrier !== me.id && carrier !== cp;
   const problems: string[] = [];
+  if (!cp) problems.push('Choose who to trade with.');
+  if (cp && noPlayer(cp)) problems.push(`Nobody is playing ${SHORT[cp]}, so they can never accept.`);
+  if (third && noPlayer(carrier)) problems.push(`Nobody is playing ${SHORT[carrier]}, so they can never agree to carry it.`);
   if (units > 0 && !carrier) problems.push('Goods must have one carrier.');
   if (carrier === me.id && units > me.shipping.available) problems.push(`You have ${me.shipping.available} free shipping capacity; this needs ${units}.`);
   if (fee > 0 && !carrier) problems.push('A fee needs a carrier.');
@@ -392,10 +381,12 @@ function TradeTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Sen
           <div className="form-row">
             <label>
               With
-              <select value={cp} onChange={(e) => setCp(e.target.value as NationId)}>
+              <select value={cp} onChange={(e) => setCp(e.target.value as NationId | '')}>
+                <option value="">— choose a nation —</option>
                 {others.map((n) => (
                   <option key={n} value={n}>
                     {nationName(n)}
+                    {tag(n)}
                   </option>
                 ))}
               </select>
@@ -403,7 +394,7 @@ function TradeTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Sen
           </div>
           <div className="two">
             <StockEditor label="You send" value={give} onChange={setGive} max={me.available} />
-            <StockEditor label={`${SHORT[cp]} sends`} value={receive} onChange={setReceive} />
+            <StockEditor label={cp ? `${SHORT[cp]} sends` : 'They send'} value={receive} onChange={setReceive} />
           </div>
           <div className="form-row">
             <label>
@@ -412,7 +403,7 @@ function TradeTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Sen
                 <option value="">{units > 0 ? '— choose —' : 'none (capital only)'}</option>
                 {NATIONS.map((n) => (
                   <option key={n} value={n}>
-                    {n === me.id ? `You (${me.shipping.available} free)` : n === cp ? `${SHORT[n]} (counterparty)` : `${SHORT[n]} (third party, must agree)`}
+                    {n === me.id ? `You (${me.shipping.available} free)` : n === cp ? `${SHORT[n]} (counterparty)` : `${SHORT[n]} (third party, must agree)${tag(n)}`}
                   </option>
                 ))}
               </select>
@@ -426,7 +417,7 @@ function TradeTab({ p, me, send }: { p: Projection; me: OwnNationView; send: Sen
                 Paid by
                 <select value={feePayer} onChange={(e) => setFeePayer(e.target.value as NationId)}>
                   <option value={me.id}>You</option>
-                  <option value={cp}>{SHORT[cp]}</option>
+                  {cp && <option value={cp}>{SHORT[cp]}</option>}
                 </select>
               </label>
             )}

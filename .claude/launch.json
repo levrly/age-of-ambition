@@ -29,6 +29,34 @@
         "--new"
       ],
       "port": 5174
+    },
+    {
+      "name": "room-lan-resume",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "scripts/room.ts",
+        "--port",
+        "5174",
+        "--lan",
+        "--save",
+        ".room/lan-dry-run.json"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "room-guide-check",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "scripts/room.ts",
+        "--port",
+        "5180",
+        "--save",
+        ".room/guide-check.json",
+        "--new"
+      ],
+      "port": 5180
     }
   ]
 }
