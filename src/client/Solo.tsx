@@ -110,6 +110,7 @@ export function SoloHome({ status, onPlay, refresh }: { status: SoloStatus; onPl
                   <span>
                     {a.nation ? SHORT[a.nation] : '?'} · {a.level} · {a.over ? 'finished' : `round ${a.round}, ${STAGE_NAME[a.phase] ?? a.phase}`}
                     {a.scores && a.nation && ` · you scored ${Math.round((a.scores[a.nation] ?? 0) * 10) / 10}`}
+                    {a.rewound && ' · the timeline you left when you went back'}
                   </span>
                   <button className="btn ghost small" disabled={busy} onClick={() => go('/api/solo/restore', { file: a.file })}>
                     {a.over ? 'Review' : 'Reopen'}
@@ -156,6 +157,77 @@ export function FlagMoment({ token }: { token: string }) {
           <button className="btn ghost small" onClick={() => setOpen(false)}>
             Cancel
           </button>
+        </div>
+      )}
+      {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+    </div>
+  );
+}
+
+/**
+ * Rewind to the start of an earlier round (solo games). The game as it stands is kept under Earlier games, so going
+ * back never loses anything: it starts a second timeline. Unsaved orders on this screen are named before going back.
+ */
+export function RewindControl({ token, unsaved, label = '↺ Rewind' }: { token: string; unsaved: boolean; label?: string }) {
+  const [rounds, setRounds] = useState<number[] | null>(null);
+  const [pick, setPick] = useState<number | null>(null);
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const open = async () => {
+    try {
+      const st = await api<SoloStatus>('/api/solo/status');
+      setRounds(st.current?.rewindTo ?? []);
+    } catch (e) {
+      setMsg({ kind: 'err', text: (e as Error).message });
+    }
+  };
+  const close = () => {
+    setRounds(null);
+    setPick(null);
+  };
+  const go = async () => {
+    try {
+      await api('/api/solo/rewind', token, { round: pick });
+      setMsg({ kind: 'ok', text: `Back at the start of round ${pick}. The game you left is under Earlier games on the home screen.` });
+      close();
+      setTimeout(() => setMsg(null), 6000);
+    } catch (e) {
+      setMsg({ kind: 'err', text: (e as Error).message });
+    }
+  };
+  return (
+    <div className="flag-moment rewind">
+      <button className="btn ghost small" title="Go back to the start of an earlier round. The game as it stands is kept." onClick={() => (rounds ? close() : open())}>
+        {label}
+      </button>
+      {rounds && (
+        <div className="rewind-pop">
+          {pick === null ? (
+            <>
+              <b>Go back to the start of…</b>
+              <div className="rewind-rounds">
+                {rounds.map((r) => (
+                  <button key={r} className="btn ghost small" onClick={() => setPick(r)}>
+                    Round {r}
+                  </button>
+                ))}
+              </div>
+              <small>You return to that round's Negotiate phase, with the same offers from the computer players.</small>
+            </>
+          ) : (
+            <>
+              <b>Go back to the start of round {pick}?</b>
+              <small>Everything after that point is undone in this game. The game as it stands now is kept under Earlier games on the home screen, and you can reopen it.</small>
+              {unsaved && <small className="why">Your unsaved orders on this screen will not be kept.</small>}
+              <div className="rewind-rounds">
+                <button className="btn primary small" onClick={go}>
+                  Go back
+                </button>
+                <button className="btn ghost small" onClick={close}>
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}

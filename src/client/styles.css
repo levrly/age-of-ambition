@@ -1617,3 +1617,43 @@ input {
     min-width: 720px;
   }
 }
+.rewind-pop {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  z-index: 6;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 var(--ink);
+  text-align: left;
+}
+.rewind-pop small {
+  color: var(--ink-2);
+}
+.rewind-pop .why {
+  color: var(--warn);
+  font-weight: 600;
+}
+.rewind-rounds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.play-again-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.rewind-pop .btn.ghost {
+  color: var(--ink);
+  border-color: var(--ink);
+  background: var(--paper);
+}

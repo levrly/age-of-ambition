@@ -66,6 +66,10 @@ export interface SoloSummary {
   /** Final National Power by nation, once the game is over. */
   scores: Partial<Record<NationId, number>> | null;
   commands: number;
+  /** Rounds whose start this game can be rewound to (the game in progress only). */
+  rewindTo?: number[];
+  /** An archived copy kept when the player rewound (the other timeline). */
+  rewound?: boolean;
 }
 
 export interface SoloStatus {

@@ -10,7 +10,7 @@
  *   archive/<code>.json     finished or replaced games, kept for recovery and replay
  *   flags.jsonl             "Flag this moment" notes, one JSON object a line
  */
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NationId } from '../engine/types.js';
 import { stateHash } from '../engine/replay.js';
@@ -67,20 +67,20 @@ export class SoloHost {
       .slice(0, 20)
       .map((file) => {
         try {
-          return { ...this.summary(new Room({ saveFile: join(this.archiveDir, file), ...this.timing() })), file };
+          return { ...this.summary(new Room({ saveFile: join(this.archiveDir, file), ...this.timing() })), file, ...(file.includes('-before-rewind') ? { rewound: true } : {}) };
         } catch {
           return null; // an unreadable archive is skipped, never deleted
         }
       })
       .filter((x): x is SoloSummary & { file: string } => !!x);
-    return { solo: true, current: this.room ? this.summary(this.room) : null, archive };
+    const current = this.room ? { ...this.summary(this.room), rewindTo: this.room.roundStarts().map((x) => x.round) } : null;
+    return { solo: true, current, archive };
   }
 
   /** Move the game in progress to the archive. It stays replayable and can be reopened. */
   private archiveCurrent() {
     if (!this.room || !existsSync(this.currentFile)) return;
-    const stamp = new Date(this.opts.now?.() ?? Date.now()).toISOString().replace(/[:.]/g, '-');
-    renameSync(this.currentFile, join(this.archiveDir, `${stamp}-${this.room.roomCode}.json`));
+    renameSync(this.currentFile, join(this.archiveDir, `${this.stamp()}-${this.room.roomCode}.json`));
     this.room = null;
   }
 
@@ -114,6 +114,27 @@ export class SoloHost {
     renameSync(join(this.archiveDir, file), this.currentFile);
     this.room = new Room({ saveFile: this.currentFile, ...this.timing() });
     return this.continue();
+  }
+
+  /**
+   * Rewind the game in progress to the start of a round's Negotiate phase. The game as it stood is archived first,
+   * so the abandoned timeline stays replayable and can be reopened from Earlier games: rewinding is branching.
+   */
+  rewind(token: string | null, round: number): RoomResult<{ round: number; commandIndex: number; archived: string }> {
+    const r = this.room;
+    if (!r) return { ok: false, status: 404, code: 'NO_GAME', message: 'There is no solo game in progress' };
+    const viewer = r.viewerFor(token);
+    if (!viewer || viewer === 'FACILITATOR') return { ok: false, status: 401, code: 'NOT_SEATED', message: 'Only the player can rewind' };
+    if (!Number.isInteger(round) || !r.roundStarts().some((x) => x.round === round)) return { ok: false, status: 400, code: 'BAD_ROUND', message: `Round ${round} has not started in this game` };
+    const archived = `${this.stamp()}-${r.roomCode}-before-rewind.json`;
+    copyFileSync(this.currentFile, join(this.archiveDir, archived));
+    const res = r.rewindToRound(round);
+    if (!res.ok) return res;
+    return { ok: true, round, commandIndex: res.commandIndex, archived };
+  }
+
+  private stamp() {
+    return new Date(this.opts.now?.() ?? Date.now()).toISOString().replace(/[:.]/g, '-');
   }
 
   /**

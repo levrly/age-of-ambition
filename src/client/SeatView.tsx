@@ -11,7 +11,7 @@ import { DraftBaseline, matching, schedule, type Keyed } from './drafts.js';
 import { FlowBar, FlowWhatNow, harborWindow, OutlookPanel, StageTrack } from './Flow.js';
 import { HowToPlayButton, WhatNow } from './Guide.js';
 import { StoryPanels } from './Story.js';
-import { FirstMovesPanel, FlagMoment } from './Solo.js';
+import { FirstMovesPanel, FlagMoment, RewindControl } from './Solo.js';
 import { BoardMap } from './BoardMap.js';
 import {
   ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
@@ -94,6 +94,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
           {solo ? (
             <>
               <FlagMoment token={session.token} />
+              {p.phase !== 'FINAL' && <RewindControl token={session.token} unsaved={ordersDirty && p.phase === 'DOMESTIC'} />}
               <button className="btn ghost small" title="Your game is saved. Continue it from the home screen." onClick={onLeave}>
                 Home
               </button>
@@ -118,9 +119,12 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
       {solo && p.phase === 'FINAL' && (
         <div className="banner ok play-again">
           <span>The game is over. Your result and the story of the game are below.</span>
-          <button className="btn primary small" onClick={onLeave}>
-            Play again
-          </button>
+          <span className="play-again-actions">
+            <RewindControl token={session.token} unsaved={false} label="↺ Replay from a round" />
+            <button className="btn primary small" onClick={onLeave}>
+              Play again
+            </button>
+          </span>
         </div>
       )}
       {view.paused && <div className="banner warn">The facilitator has paused the game. Actions are on hold.</div>}

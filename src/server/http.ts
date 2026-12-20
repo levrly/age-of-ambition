@@ -117,6 +117,7 @@ export function createRoomServer(fixed: Room | null, opts: { clientDir: string; 
         if (path === '/api/solo/continue') return reply(res, solo.continue());
         if (path === '/api/solo/restore') return reply(res, solo.restore(String(body['file'] ?? '')));
         if (path === '/api/solo/flag') return reply(res, solo.flag(token, String(body['note'] ?? '')));
+        if (path === '/api/solo/rewind') return reply(res, solo.rewind(token, Number(body['round'])));
         return send(res, 404, { ok: false, code: 'NOT_FOUND', message: 'Unknown endpoint' });
       }
       const room = solo ? solo.room : fixed;

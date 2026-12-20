@@ -611,6 +611,52 @@ export class Room {
     };
   }
 
+  // ---------------- rewind (solo games) ----------------
+
+  /**
+   * Where each round's Negotiate phase began in the command log: the number of commands applied when the game first
+   * reached that round's DIPLOMACY phase. Rewinding to round R keeps exactly that many commands.
+   */
+  roundStarts(): { round: number; commandIndex: number }[] {
+    let g = createGame(this.game.scenarioVersion);
+    const out: { round: number; commandIndex: number }[] = [];
+    for (let i = 0; i < this.commands.length; i++) {
+      g = apply(g, this.commands[i]!.command).game;
+      if (g.phase === 'DIPLOMACY' && !out.some((x) => x.round === g.round)) out.push({ round: g.round, commandIndex: i + 1 });
+    }
+    return out;
+  }
+
+  /**
+   * Rewind to the start of round R's Negotiate phase by replaying the first part of the command log. No rule is
+   * involved: the engine replays the same commands to the same state, and computer players, which decide from the
+   * room's seed and what they can see, make the same opening offers again. Seats and tokens are kept.
+   * The caller keeps a copy of the game before the rewind (solo games archive it), so the other timeline survives.
+   */
+  rewindToRound(round: number): RoomResult<{ commandIndex: number; dropped: number }> {
+    const f = this.flow;
+    if (!f?.solo) return err(400, 'NOT_SOLO', 'Only solo games can be rewound');
+    const start = this.roundStarts().find((x) => x.round === round);
+    if (!start) return err(400, 'BAD_ROUND', `Round ${round} has not started in this game`);
+    const dropped = this.commands.length - start.commandIndex;
+    const kept = this.commands.slice(0, start.commandIndex);
+    const rebuilt = replay({ name: 'rewind', scenarioVersion: this.game.scenarioVersion, description: '', commands: kept });
+    this.commands = kept;
+    this.game = rebuilt.game;
+    // Command ids carry a running number; wind it back so new commands get the ids they had the first time.
+    this.counter = Math.max(0, ...kept.map((c) => Number(/-(\d+)$/.exec(c.command.id)?.[1] ?? 0)));
+    f.ready = [];
+    f.extended = [];
+    f.queued = {};
+    f.botsProposed = f.botsProposed.filter((k) => Number(k.split(':')[0]) < round);
+    for (const n of NATION_IDS) if (f.notices[n]) f.notices[n] = f.notices[n]!.filter((x) => x.round < round);
+    this.requestResults.clear(); // answers to requests from the discarded timeline must not be replayed
+    this.startStageClock();
+    this.runBots();
+    this.touch();
+    return { ok: true, commandIndex: start.commandIndex, dropped };
+  }
+
   // ---------------- clock ----------------
 
   private stopClock() {

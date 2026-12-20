@@ -8,6 +8,7 @@ import type { NationId } from '../../src/engine/types.js';
 import { createRoomServer } from '../../src/server/http.js';
 import { Room } from '../../src/server/room.js';
 import { SoloHost } from '../../src/server/solo.js';
+import { RULES_V0_2 } from '../../src/scenario/rulesets.js';
 
 let clock = 1_800_000_000_000;
 const now = () => (clock += 1000);
@@ -89,6 +90,51 @@ describe('solo games', () => {
     expect(stateHash(host.room!.game)).toBe(finished);
     expect(readdirSync(join(dir, 'archive'))).toHaveLength(1);
     expect(host.status().archive[0]).toMatchObject({ nation: 'MERIDIAN' });
+  });
+
+  it('rewinds to the start of a round, exactly as it was, and keeps the other timeline', () => {
+    const host = new SoloHost(tmp(), { now });
+    const s = host.start('CONTINENTAL', 'competitive');
+    if (!s.ok) throw new Error(s.code);
+    const r = host.room!;
+    const atStart: Record<number, string> = { 1: stateHash(r.game) };
+    let guard = 0;
+    while (r.game.phase !== 'FINAL' && guard++ < 40) {
+      r.setReady(s.token, true, r.game.round, r.game.phase);
+      if (r.game.phase === 'DIPLOMACY' && !atStart[r.game.round]) atStart[r.game.round] = stateHash(r.game);
+    }
+    expect(Object.keys(atStart)).toEqual(['1', '2', '3', '4', '5']);
+    const finalHash = stateHash(r.game);
+    expect(host.status().current!.rewindTo).toEqual([1, 2, 3, 4, 5]);
+
+    for (const round of [3, 1]) {
+      const res = host.rewind(s.token, round);
+      if (!res.ok) throw new Error(res.code);
+      // Same state as when the round began, computer players' opening offers included.
+      expect(r.game.round).toBe(round);
+      expect(r.game.phase).toBe('DIPLOMACY');
+      expect(stateHash(r.game)).toBe(atStart[round]);
+      expect(replay({ name: 'x', scenarioVersion: r.game.scenarioVersion, description: '', commands: r.commands }).hash).toBe(stateHash(r.game));
+      expect(r.setReady(s.token, true, r.game.round, r.game.phase).ok).toBe(true); // the seat still works
+      expect(host.status().archive.some((a) => a.file === res.archived && a.rewound)).toBe(true);
+    }
+    expect(host.status().current!.rewindTo).toEqual([1]);
+
+    // The first abandoned timeline is still there and replays to its finished state.
+    const first = host.status().archive.find((a) => a.rewound && a.over)!;
+    const reopened = host.restore(first.file);
+    if (!reopened.ok) throw new Error(reopened.code);
+    expect(stateHash(host.room!.game)).toBe(finalHash);
+  });
+
+  it('refuses rewinds to rounds not reached, by others, and in group rooms', () => {
+    const host = new SoloHost(tmp(), { now });
+    const s = host.start('AZHAR');
+    if (!s.ok) throw new Error(s.code);
+    expect(host.rewind(s.token, 2)).toMatchObject({ ok: false, code: 'BAD_ROUND' });
+    expect(host.rewind(s.token, 0)).toMatchObject({ ok: false, code: 'BAD_ROUND' });
+    expect(host.rewind('nope', 1)).toMatchObject({ ok: false, code: 'NOT_SEATED' });
+    expect(new Room({ rules: RULES_V0_2.version }).rewindToRound(1)).toMatchObject({ ok: false });
   });
 
   it('refuses unknown nations, levels and archive names', () => {

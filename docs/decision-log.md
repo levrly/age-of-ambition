@@ -277,3 +277,15 @@ Decided by Justin on December 20, 2026. The design chat and the Manus brief "Get
   - Flag this moment saves one sentence locally, with the game position.
   - The solo controls exist only on the solo launcher (`npm run play`, this machine only), so a group room can't be
     reset through them.
+
+## Rewind and branching in solo games (December 20, 2026): no rule effect
+
+- **Rewind to the start of a round.** In a solo game the player can go back to the start of any round already reached
+  (its Negotiate phase). The room keeps the command log up to the point where that round's Negotiate began and replays
+  it. Computer players decide from the game's seed and what they can see, so they make the same opening offers again.
+  A test checks that the state after rewinding has the same fingerprint as when the round first began.
+- **Every rewind is a branch.** Before going back, the game as it stood is copied to the archive
+  (`<time>-<code>-before-rewind.json`). It appears under Earlier games as "the timeline you left" and can be reopened
+  and replayed like any saved game.
+- **Group games cannot be rewound.** The control and the endpoint exist only in solo games.
+- Unsaved orders on screen are named in the confirmation before going back.
