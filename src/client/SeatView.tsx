@@ -94,7 +94,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
           <Panel title="The board">
             <Board p={p} me={me.id} />
           </Panel>
-          {flow && <OutlookPanel me={me} round={p.round} />}
+          {flow && <OutlookPanel me={me} round={p.round} over={p.phase === 'FINAL'} />}
           <News p={p} />
         </div>
         <div className="col-right">
@@ -1055,6 +1055,11 @@ export function News({ p }: { p: Projection }) {
             {(d.data['headlines'] as string[]).map((h, i) => (
               <li key={i}>{h}</li>
             ))}
+            {battleLines(p.events, Number(d.data['round'])).map((b, i) => (
+              <li key={`b${i}`} className="muted">
+                {b}
+              </li>
+            ))}
           </ul>
         </div>
       ))}
@@ -1075,6 +1080,25 @@ export function News({ p }: { p: Projection }) {
       )}
     </Panel>
   );
+}
+
+const sideName = (n: unknown) => (n === 'NEUTRAL' ? 'its neutral garrison' : SHORT[n as NationId] ?? String(n));
+
+/** Battle details for one round, from the public battle events: strength against defence, and any task group lost. */
+function battleLines(events: GameEvent[], round: number): string[] {
+  return events
+    .filter((e) => e.round === round && (e.type === 'ATTACK_REPELLED' || e.type === 'HARBOR_CAPTURED'))
+    .map((e) => {
+      const d = e.data;
+      const by = SHORT[d['by'] as NationId];
+      const odds = `strength ${String(d['strength'])} against defence ${String(d['defense'])}`;
+      if (e.type === 'ATTACK_REPELLED') {
+        const lost = d['attackerLost'] ? ` ${by} lost task group ${String(d['attackerLost'])}.` : '';
+        return `${harborName(d['harbor'] as HarborId)}: ${by} attacked (${odds}) and was repelled.${lost}`;
+      }
+      const lost = d['defenderLost'] ? ` ${sideName(d['from'])} lost task group ${String(d['defenderLost'])}.` : '';
+      return `${harborName(d['harbor'] as HarborId)}: ${by} captured it from ${sideName(d['from'])} (${odds}).${lost}`;
+    });
 }
 
 function describe(e: GameEvent): string {

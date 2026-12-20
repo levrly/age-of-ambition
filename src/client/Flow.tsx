@@ -4,7 +4,7 @@
  * outlook (provisional National Power, projected income, shortages, opportunities). Everything shown
  * comes from this seat's own projection; nothing here changes a rule.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { OwnNationView, Projection } from '../engine/projection.js';
 import type { NationId } from '../engine/types.js';
 import type { RoomView, Stage } from '../server/protocol.js';
@@ -39,6 +39,14 @@ export function FlowBar({ view, token, serverNow, me }: { view: RoomView; token:
   const flow = view.flow!;
   const p = view.projection;
   const [err, setErr] = useState<string | null>(null);
+  // Re-render every half second: reaching 0:00 changes nothing on the server, so no new view arrives to show the close button.
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((x) => x + 1), 500);
+    return () => clearInterval(t);
+  }, []);
+  const clock = view.clock;
+  const closable = flow.closable || (clock.running && clock.endsAt != null && clock.endsAt <= serverNow());
   const humans = view.seats.filter((s) => s.claimed).map((s) => s.nation);
   const bots = view.seats.filter((s) => s.bot).map((s) => s.nation);
   const iAmReady = flow.ready.includes(me);
@@ -67,7 +75,7 @@ export function FlowBar({ view, token, serverNow, me }: { view: RoomView; token:
     );
   }
   return (
-    <div className={`flowbar ${flow.closable ? 'timeup' : ''}`}>
+    <div className={`flowbar ${closable ? 'timeup' : ''}`}>
       <ClockFace clock={view.clock} serverNow={serverNow} />
       <div className="flowbar-text">
         <b>{STAGE_LABEL[flow.stage]}</b>
@@ -76,7 +84,7 @@ export function FlowBar({ view, token, serverNow, me }: { view: RoomView; token:
             ? waitingOn.length
               ? `You are ready. Waiting for ${waitingOn.map((n) => SHORT[n]).join(', ')}.`
               : 'Everyone is ready.'
-            : `${flow.ready.length} of ${humans.length} player${humans.length === 1 ? '' : 's'} ready. The phase ends when everyone is ready${flow.closable ? ', or now that time is up, when anyone closes it' : ''}.`}
+            : `${flow.ready.length} of ${humans.length} player${humans.length === 1 ? '' : 's'} ready. The phase ends when everyone is ready${closable ? ', or now that time is up, when anyone closes it' : ''}.`}
           {bots.length > 0 && ` Computer players (${bots.map((n) => SHORT[n]).join(', ')}) are always ready.`}
         </span>
       </div>
@@ -84,7 +92,7 @@ export function FlowBar({ view, token, serverNow, me }: { view: RoomView; token:
         <button className="btn ghost small" disabled={flow.extended.includes(me)} title="Each player can add time once per phase" onClick={() => call('/api/extend', {})}>
           +{flow.extendSeconds}s
         </button>
-        {flow.closable && (
+        {closable && (
           <button className="btn danger small" onClick={() => call('/api/close-phase', {})}>
             Close the phase
           </button>
@@ -191,7 +199,7 @@ const PART_LABEL: [keyof NonNullable<NonNullable<OwnNationView['outlook']>['prov
 ];
 
 /** The seat's own position: provisional National Power, projected income, shortages, opportunities. */
-export function OutlookPanel({ me, round }: { me: OwnNationView; round: number }) {
+export function OutlookPanel({ me, round, over = false }: { me: OwnNationView; round: number; over?: boolean }) {
   const o = me.outlook;
   if (!o) return null;
   const pv = o.provisional;
@@ -258,7 +266,7 @@ export function OutlookPanel({ me, round }: { me: OwnNationView; round: number }
           </ul>
         </>
       )}
-      {round === S.rounds && <p className="warn small">Final round: builds ordered now never activate.</p>}
+      {round === S.rounds && !over && <p className="warn small">Final round: builds ordered now never activate.</p>}
     </Panel>
   );
 }

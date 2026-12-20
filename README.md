@@ -36,7 +36,7 @@ npm run campaigns -- --seeds 200               # bot campaigns, v0.1 against v0.
 
 ### Running a playtest
 
-1. `npm run room:lan -- --new` (or `npm run room -- --new` on one machine). The terminal prints the **room code** and the **facilitator link**.
+1. `npm run room:lan -- --new` (or `npm run room -- --new` on one machine). The terminal prints the **room code**, the **address players use** and the **facilitator link**. If the server stops mid-game, restart it **without** `--new` to carry on.
 2. The facilitator opens the facilitator link. Each player opens `http://localhost:5174` (or the LAN address printed) in their own tab or device, enters the room code and takes a nation. Seats nobody takes are played by the computer (v0.2).
 3. The facilitator presses **Start the game**. From then on each phase (Negotiate, Orders, Results) closes when every player presses **I'm ready**, or when anyone closes it after the clock reaches 0:00. Each player may add 30 seconds once per phase. The facilitator can close a phase early or pause. (In a v0.1 room the facilitator closes each of the five phases.)
 4. A refresh keeps the seat. To move a seat to another tab or device, use the rejoin code shown in the seat (the facilitator can see the codes too, or free a seat).

@@ -91,3 +91,16 @@ describe('v0.2 outlook privacy', () => {
     expect(projectFor(midGame(RULES_V0_1.version).game, 'MERIDIAN').me!.outlook).toBeNull();
   });
 });
+
+describe('v0.2 own-nation outlook hints', () => {
+  it('never suggests a nation as a buyer of a good it produces itself', () => {
+    const g = createGame(RULES_V0_2.version);
+    const o = projectFor(g, 'CONTINENTAL').me!.outlook!;
+    const iron = o.opportunities.find((x) => x.text.includes('spare iron'));
+    expect(iron?.text).toContain('Meridian Commonwealth may want iron');
+    expect(iron?.text).not.toContain('Iron Republic');
+    const grain = o.opportunities.find((x) => x.text.includes('spare grain'));
+    expect(grain?.text).toContain('Iron Republic');
+    expect(grain?.text).not.toMatch(/Meridian|Azhar/);
+  });
+});

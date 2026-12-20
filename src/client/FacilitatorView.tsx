@@ -100,7 +100,8 @@ export function FacilitatorView({ session, view, send, serverNow, offline, onLea
           <div>
             <h1>Facilitator</h1>
             <small>
-              Room <b>{admin.roomCode}</b> · players join at {location.origin}
+              Room <b>{admin.roomCode}</b> · players join at{' '}
+              <span title={admin.joinUrls.length > 1 ? `Also: ${admin.joinUrls.slice(1).join(', ')}` : undefined}>{admin.joinUrls[0] ?? location.origin}</span>
             </small>
           </div>
         </div>

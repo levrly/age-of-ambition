@@ -134,7 +134,8 @@ export function nationOutlook(g: Game, n: NationId): Outlook {
     const keep = good === 'grain' ? S.food.demand : factories * S.factory[good as 'iron' | 'fuel'];
     const spare = stock[good] - keep;
     if (spare <= 0) continue;
-    const buyers = good === 'grain' ? NATION_IDS.filter((x) => x !== n && S.nations[x].farms === 0) : factoryNations(n);
+    // Likely buyers: nations that need the good and do not produce it themselves (public starting table).
+    const buyers = (good === 'grain' ? NATION_IDS.filter((x) => x !== n) : factoryNations(n)).filter((x) => S.nations[x][PRODUCER[good]] === 0);
     const line = buyers.length ? `${list(buyers)} may want ${good}` : '';
     const sell = rules.market
       ? good === 'grain'

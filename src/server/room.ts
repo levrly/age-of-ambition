@@ -127,6 +127,8 @@ export class Room {
   game: Game;
   readonly roomCode: string;
   readonly facilitatorKey: string;
+  /** Addresses other devices can use to reach the room (set by the launcher in LAN mode); shown to the facilitator. */
+  joinUrls: string[] = [];
   seats: Seat[];
   paused = false;
   clock: Clock = { endsAt: null, remaining: SUGGESTED_SECONDS.BRIEFING, running: false };
@@ -243,6 +245,7 @@ export class Room {
             stateHash: stateHash(this.game),
             commandCount: this.commands.length,
             roomCode: this.roomCode,
+            joinUrls: this.joinUrls,
           }
         : null;
     const seatFlow: SeatFlow | null =

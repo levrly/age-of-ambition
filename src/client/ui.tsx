@@ -110,7 +110,7 @@ export function ClockFace({ clock, serverNow }: { clock: Clock; serverNow: () =>
   const mm = Math.floor(left / 60);
   const ss = String(left % 60).padStart(2, '0');
   return (
-    <div className={`clock ${clock.running ? 'running' : 'stopped'} ${left === 0 ? 'zero' : left <= 30 ? 'low' : ''}`} title="Phase timer. The facilitator closes each phase.">
+    <div className={`clock ${clock.running ? 'running' : 'stopped'} ${left === 0 ? 'zero' : left <= 30 ? 'low' : ''}`} title="Phase timer">
       {mm}:{ss}
       <small>{clock.running ? (left === 0 ? 'time up' : 'left') : left === 0 ? 'time up' : 'timer off'}</small>
     </div>

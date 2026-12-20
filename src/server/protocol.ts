@@ -50,5 +50,5 @@ export interface RoomView extends RoomMeta {
   /** v0.2 rooms, seated players only. */
   seatFlow: SeatFlow | null;
   /** Facilitator only: rejoin codes for helping players, and the live fingerprint. */
-  admin: { rejoinCodes: Record<NationId, string | null>; stateHash: string; commandCount: number; roomCode: string } | null;
+  admin: { rejoinCodes: Record<NationId, string | null>; stateHash: string; commandCount: number; roomCode: string; joinUrls: string[] } | null;
 }

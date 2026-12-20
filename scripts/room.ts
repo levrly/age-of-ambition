@@ -42,9 +42,13 @@ server.listen(port, host, () => {
   const lan = flag('--lan')
     ? Object.values(networkInterfaces())
         .flat()
-        .filter((i) => i && i.family === 'IPv4' && !i.internal)
-        .map((i) => `http://${i!.address}:${port}`)
+        .filter((i) => i && i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.'))
+        .map((i) => i!.address)
+        // Home Wi-Fi addresses (192.168.x.x) first: that is where players' phones and laptops usually are.
+        .sort((a, b) => Number(b.startsWith('192.168.')) - Number(a.startsWith('192.168.')))
+        .map((a) => `http://${a}:${port}`)
     : [];
+  room.joinUrls = lan;
   console.log('');
   console.log('  Meridian Strait local room');
   console.log(`  Rules: ${room.game.scenarioVersion}${room.flow ? ` · computer players ${room.flow.botsEnabled ? 'on' : 'off'}` : ''}`);
