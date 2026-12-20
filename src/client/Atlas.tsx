@@ -6,8 +6,9 @@
  */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react';
 import { momentText } from '../engine/story.js';
+import { attackCheck } from '../engine/analyst.js';
 import type { OwnNationView, Projection } from '../engine/projection.js';
-import type { NationId, Stock } from '../engine/types.js';
+import type { MilitaryOrders, NationId, Stock } from '../engine/types.js';
 import { pathOf, terrainMarks, worldGeometry } from '../map/geometry.js';
 import { detailFor, goToCrumb, goUp, initialNav, moveCamera, openSite, select, zoomToRegion, type NavState, type Selection } from '../map/nav.js';
 import { CONTINENTS, COUNTRIES, REGION, SEAS, SITES, WORLD_H, WORLD_W, type Country, type Rect } from '../map/world.js';
@@ -67,6 +68,7 @@ export function Atlas({
   goTo,
   tradeWith,
   initial,
+  queuedMilitary,
 }: {
   p: Projection;
   me: OwnNationView | null;
@@ -74,6 +76,8 @@ export function Atlas({
   goTo?: (t: 'trade' | 'harbors' | 'orders' | 'nation') => void;
   tradeWith?: (n: NationId) => void;
   initial?: NavState;
+  /** Army orders saved during the Orders stage, not yet in the engine. */
+  queuedMilitary?: MilitaryOrders | null;
 }) {
   const geo = useMemo(() => worldGeometry(), []);
   const marks = useMemo(() => terrainMarks(), []);
@@ -353,6 +357,8 @@ export function Atlas({
             {detail === 'site' && HARBORS.map((h) => <SiteDetail key={`d-${h}`} h={h} coast={geo.coasts[SITES[h].island]!} />)}
             {detail === 'region' && me && <OwnAssets me={me} u={u} />}
             {detail !== 'world' && <TradeRoutes p={p} me={me} u={u} />}
+            {detail !== 'world' && <Battles p={p} u={u} />}
+            {detail !== 'world' && me && <ArmyPlans p={p} me={me} u={u} queued={queuedMilitary} />}
             {detail !== 'world' &&
               HARBORS.map((h) => {
                 const s = SITES[h];
@@ -372,7 +378,7 @@ export function Atlas({
           </div>
         </div>
         <aside className="atlas-panel">
-          <ContextPanel p={p} me={me} nav={nav} send={send} goTo={goTo} tradeWith={tradeWith} onRegion={() => setNav((s) => zoomToRegion(select(s, s.selected ?? { kind: 'region' })))} onHarbor={openHarbor} onClear={() => choose(null)} />
+          <ContextPanel p={p} me={me} nav={nav} send={send} goTo={goTo} tradeWith={tradeWith} onRegion={() => setNav((s) => zoomToRegion(select(s, s.selected ?? { kind: 'region' })))} onHarbor={openHarbor} onClear={() => choose(null)} queuedMilitary={queuedMilitary} />
         </aside>
       </div>
       <div className="atlas-chronicle">
@@ -557,6 +563,165 @@ function Minimap({ cam, coasts, onJump }: { cam: Rect; coasts: Record<string, [n
   );
 }
 
+
+export interface ArmyPlan {
+  kind: 'attack' | 'withdraw';
+  from: 'HOME' | HarborId;
+  to: 'HOME' | HarborId;
+  groups: number;
+  /** Attacks: the defence now and whether the planned groups beat it (public armies only). */
+  defense?: number;
+  enough?: boolean;
+  text: string;
+}
+
+/**
+ * Your saved army orders: in the engine once the army phase runs, or queued on the room while the Orders stage is
+ * open (three-phase games save them early).
+ */
+export const militaryOf = (me: OwnNationView, queued?: MilitaryOrders | null) => me.orders.military ?? queued ?? null;
+
+/** Your saved military orders, grouped into moves: who attacks where and with how many, and who comes home. */
+export function armyPlans(p: Projection, me: OwnNationView, queued?: MilitaryOrders | null): ArmyPlan[] {
+  const assign = militaryOf(me, queued)?.assignments ?? {};
+  const out = new Map<string, ArmyPlan>();
+  for (const g of me.groups) {
+    const a = assign[g.id];
+    if (!a || a === 'HOLD') continue;
+    const to = a === 'WITHDRAW' ? 'HOME' : a.attack;
+    const key = `${g.location}>${to}`;
+    const cur = out.get(key) ?? { kind: a === 'WITHDRAW' ? 'withdraw' : 'attack', from: g.location, to, groups: 0, text: '' };
+    cur.groups++;
+    out.set(key, cur);
+  }
+  // Attacks on one harbor combine, whatever post the groups leave from.
+  const byTarget = new Map<HarborId, number>();
+  for (const x of out.values()) if (x.kind === 'attack') byTarget.set(x.to as HarborId, (byTarget.get(x.to as HarborId) ?? 0) + x.groups);
+  for (const x of out.values()) {
+    if (x.kind === 'withdraw') {
+      x.text = `${x.groups} group${x.groups > 1 ? 's' : ''} coming home from ${SITES[x.from as HarborId].name}`;
+      continue;
+    }
+    const h = x.to as HarborId;
+    const chk = attackCheck(p, h);
+    const total = byTarget.get(h)!;
+    x.defense = chk.defense;
+    x.enough = total >= chk.groupsNeeded;
+    x.text = `Attack ${SITES[h].name} with ${total} group${total > 1 ? 's' : ''} (${total} fuel): defence ${chk.defense}, ${x.enough ? 'enough to win if no one else attacks' : `needs ${chk.groupsNeeded}`}`;
+  }
+  return [...out.values()];
+}
+
+export interface Battle {
+  harbor: HarborId;
+  round: number;
+  text: string;
+  captured: boolean;
+}
+
+/** Fighting at the harbors in the latest round that had any (public). */
+export function battles(p: Projection): Battle[] {
+  const kinds = ['HARBOR_CAPTURED', 'ATTACK_REPELLED'];
+  const fights = p.events.filter((e) => kinds.includes(e.type));
+  const last = fights.at(-1)?.round;
+  return fights
+    .filter((e) => e.round === last)
+    .map((e) => ({ harbor: e.data['harbor'] as HarborId, round: e.round, text: momentText(e) ?? e.type, captured: e.type === 'HARBOR_CAPTURED' }));
+}
+
+const placeOf = (me: NationId, x: 'HOME' | HarborId): P2 => (x === 'HOME' ? HUB(me) : SITES[x].at);
+
+/** Your planned moves: solid arrows for attacks (gold if enough, hollow red if not), dotted for groups coming home. */
+function ArmyPlans({ p, me, u, queued }: { p: Projection; me: OwnNationView; u: number; queued?: MilitaryOrders | null }) {
+  const plans = armyPlans(p, me, queued);
+  return (
+    <g className="atlas-army" pointerEvents="none">
+      <defs>
+        <marker id="atlas-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 Z" fill="var(--ink)" />
+        </marker>
+      </defs>
+      {plans.map((x, i) => {
+        const A = placeOf(me.id, x.from);
+        const B = placeOf(me.id, x.to);
+        const len = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+        // Stop short of the medallion so the arrowhead stays visible.
+        const stop = x.to === 'HOME' ? 0 : 40 * Math.min(1, u * 1.4);
+        const E: P2 = [B[0] - ((B[0] - A[0]) / len) * stop, B[1] - ((B[1] - A[1]) / len) * stop];
+        const c: P2 = [(A[0] + E[0]) / 2 + ((E[1] - A[1]) / len) * 60, (A[1] + E[1]) / 2 - ((E[0] - A[0]) / len) * 60];
+        const d = `M${A[0]} ${A[1]} Q${c[0]} ${c[1]} ${E[0]} ${E[1]}`;
+        const mid: P2 = [(A[0] + 2 * c[0] + E[0]) / 4, (A[1] + 2 * c[1] + E[1]) / 4];
+        const attack = x.kind === 'attack';
+        return (
+          <g key={i} className={`plan ${x.kind} ${attack ? (x.enough ? 'enough' : 'short') : ''}`}>
+            <path d={d} fill="none" stroke="#fbf6ea" strokeWidth={8 * u} opacity=".75" />
+            <path d={d} fill="none" stroke={COLOR[me.id]} strokeWidth={(attack ? 4 : 2.5) * u} strokeDasharray={attack ? undefined : `${2 * u} ${5 * u}`} markerEnd="url(#atlas-arrow)" />
+            <g transform={`translate(${mid[0]} ${mid[1]}) scale(${u})`}>
+              <rect x={-12} y={-12} width={24} height={20} rx={4} fill={attack ? (x.enough ? '#e6c06a' : '#fff') : '#fff'} stroke={attack && !x.enough ? '#a8432c' : 'var(--ink)'} strokeWidth={attack && !x.enough ? 2 : 1} strokeDasharray={attack && !x.enough ? '3 2' : undefined} />
+              <text y={3} textAnchor="middle" fontSize={11} fontWeight={700}>
+                {attack ? '⚔' : '⌂'} {x.groups}
+              </text>
+              <text y={22} textAnchor="middle" className="atlas-route-label" fontSize={9.5}>
+                {x.text}
+              </text>
+            </g>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Crossed swords at harbors that saw fighting in the latest such round. */
+function Battles({ p, u }: { p: Projection; u: number }) {
+  return (
+    <g className="atlas-battles" pointerEvents="none">
+      {battles(p).map((b, i) => {
+        const [x, y] = SITES[b.harbor].at;
+        return (
+          <g key={i} transform={`translate(${x - 34 * u} ${y - 30 * u}) scale(${u})`}>
+            <circle r={11} fill={b.captured ? '#a8432c' : '#fbf6ea'} stroke="var(--ink)" strokeWidth={1.4} />
+            <text y={4} textAnchor="middle" fontSize={12} fill={b.captured ? '#fff' : 'var(--ink)'}>
+              ⚔
+            </text>
+            <title>{`Round ${b.round}: ${b.text}`}</title>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Your task groups, where they are, and what your saved Orders do with them. */
+function YourArmy({ p, me, goTo, queued }: { p: Projection; me: OwnNationView; goTo?: (t: 'trade' | 'harbors' | 'orders' | 'nation') => void; queued?: MilitaryOrders | null }) {
+  const assign = militaryOf(me, queued)?.assignments ?? {};
+  const plans = armyPlans(p, me, queued);
+  const where = (l: 'HOME' | HarborId) => (l === 'HOME' ? 'at home' : `at ${SITES[l].name}`);
+  const what = (a: (typeof assign)[string] | undefined) => (!a || a === 'HOLD' ? 'holds' : a === 'WITHDRAW' ? 'comes home' : `attacks ${SITES[a.attack].name}`);
+  return (
+    <div className="card-inner">
+      <p className="ctx-kicker">Your task groups</p>
+      {me.groups.map((g, i) => (
+        <p key={g.id} className="army-line">
+          <span className="army-token" style={{ background: COLOR[me.id] }} /> Group {i + 1} {where(g.location)}: {what(assign[g.id])}
+        </p>
+      ))}
+      {plans.filter((x) => x.kind === 'attack').map((x, i) => (
+        <p key={i} className={`review-line ${x.enough ? 'ok' : 'short'}`}>
+          <b>Review:</b> {x.text}. Rivals' orders are private, so this can change.
+        </p>
+      ))}
+      <small>From your saved Orders{militaryOf(me, queued) ? '' : ' (none saved yet: every group holds)'}. Plan and change them in Orders.</small>
+      {goTo && p.phase === 'DOMESTIC' && (
+        <button className="btn ghost small" onClick={() => goTo('orders')}>
+          Plan in Orders
+        </button>
+      )}
+    </div>
+  );
+}
+
+
 /** Your trades with one nation: this round's offers and the shipments so far (public). */
 function TradesWith({ p, me, n }: { p: Projection; me: OwnNationView; n: NationId }) {
   const now = atlasTrades(p, me).filter((t) => (t.a === n || t.b === n) && (t.a === me.id || t.b === me.id));
@@ -598,6 +763,7 @@ function ContextPanel({
   onRegion,
   onHarbor,
   onClear,
+  queuedMilitary,
 }: {
   p: Projection;
   me: OwnNationView | null;
@@ -608,6 +774,7 @@ function ContextPanel({
   onRegion: () => void;
   onHarbor: (h: HarborId) => void;
   onClear: () => void;
+  queuedMilitary?: MilitaryOrders | null;
 }) {
   const geo = worldGeometry();
   const sel = nav.selected;
@@ -621,6 +788,21 @@ function ContextPanel({
           </button>
         )}
         <HarborCard p={p} me={me} h={sel.id} send={send} goTo={goTo} onClose={onClear} />
+        {battles(p)
+          .filter((b) => b.harbor === sel.id)
+          .map((b, i) => (
+            <p key={i} className="review-line short">
+              <b>Round {b.round}:</b> {b.text}
+            </p>
+          ))}
+        {me &&
+          armyPlans(p, me, queuedMilitary)
+            .filter((x) => x.to === sel.id || x.from === sel.id)
+            .map((x, i) => (
+              <p key={i} className={`review-line ${x.kind === 'withdraw' || x.enough ? 'ok' : 'short'}`}>
+                <b>Your saved order:</b> {x.text}.
+              </p>
+            ))}
       </div>
     );
   }
@@ -638,6 +820,7 @@ function ContextPanel({
           <>
             <NationCard p={p} me={me} n={n} goTo={goTo} tradeWith={tradeWith} onClose={onClear} />
             {me && n !== me.id && <TradesWith p={p} me={me} n={n} />}
+            {me && n === me.id && <YourArmy p={p} me={me} goTo={goTo} queued={queuedMilitary} />}
           </>
         ) : (
           <div className="card-inner">

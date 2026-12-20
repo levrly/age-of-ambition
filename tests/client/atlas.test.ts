@@ -2,7 +2,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Atlas, atlasTrades } from '../../src/client/Atlas.js';
+import { armyPlans, Atlas, atlasTrades, battles } from '../../src/client/Atlas.js';
 import { createGame } from '../../src/engine/engine.js';
 import { projectFor } from '../../src/engine/projection.js';
 import { initialNav, openSite, select, zoomToRegion } from '../../src/map/nav.js';
@@ -75,5 +75,46 @@ describe('atlas trade', () => {
     const panel = renderToStaticMarkup(createElement(Atlas, { p, me: p.me, initial: select(initialNav(), { kind: 'country', id: 'AZHAR' }) }));
     expect(panel).toContain('trade-line shipped');
     expect(panel).toContain('1 trade shipped between you so far');
+  });
+});
+
+describe('atlas armies', () => {
+  const withOrders = (assign: (ids: string[]) => Record<string, unknown>, extraGroup = false) => {
+    const p = projectFor(createGame(RULES_V0_2.version), 'IRON');
+    if (extraGroup) p.me!.groups.push({ ...p.me!.groups[0]!, id: 'IRON-G9' });
+    p.me!.orders.military = { assignments: assign(p.me!.groups.map((g) => g.id)) } as never;
+    return p;
+  };
+
+  it('reviews a planned attack against the public defence', () => {
+    const one = withOrders((ids) => ({ [ids[0]!]: { attack: 'MARAVIA' } }));
+    const [a] = armyPlans(one, one.me!);
+    expect(a).toMatchObject({ kind: 'attack', to: 'MARAVIA', groups: 1, defense: 1, enough: false });
+    expect(a!.text).toContain('needs 2');
+    const two = withOrders((ids) => Object.fromEntries(ids.map((id) => [id, { attack: 'MARAVIA' }])), true);
+    const [b] = armyPlans(two, two.me!);
+    expect(b).toMatchObject({ groups: 2, enough: true });
+    const html = renderToStaticMarkup(createElement(Atlas, { p: two, me: two.me, initial: select(initialNav(), { kind: 'country', id: 'IRON' }) }));
+    expect(html).toContain('class="plan attack enough"');
+    expect(html).toContain('Your task groups');
+    expect(html).toContain('Review:');
+  });
+
+  it('shows army orders queued during the Orders stage, before the engine has them', () => {
+    const p = projectFor(createGame(RULES_V0_2.version), 'IRON');
+    expect(p.me!.orders.military).toBeNull();
+    const queued = { assignments: { [p.me!.groups[0]!.id]: { attack: 'ESTORIA' as const } } };
+    expect(armyPlans(p, p.me!, queued)[0]).toMatchObject({ kind: 'attack', to: 'ESTORIA', groups: 1 });
+    const html = renderToStaticMarkup(createElement(Atlas, { p, me: p.me, initial: initialNav(), queuedMilitary: queued }));
+    expect(html).toContain('class="plan attack short"');
+  });
+
+  it('holding groups draw nothing; fighting shows at the harbor', () => {
+    const p = withOrders((ids) => ({ [ids[0]!]: 'HOLD' }));
+    expect(armyPlans(p, p.me!)).toEqual([]);
+    p.events.push({ seq: 9998, round: 1, phase: 'RESOLUTION', type: 'HARBOR_CAPTURED', visibility: { scope: 'PUBLIC' }, deltas: [], data: { harbor: 'ESTORIA', by: 'AZHAR', from: 'NEUTRAL', strength: 2, defense: 1 } } as never);
+    expect(battles(p)).toEqual([{ harbor: 'ESTORIA', round: 1, text: 'Azhar captured Estoria from the neutral garrison.', captured: true }]);
+    const html = renderToStaticMarkup(createElement(Atlas, { p, me: p.me, initial: openSite(initialNav(), 'ESTORIA') }));
+    expect(html).toContain('Azhar captured Estoria');
   });
 });

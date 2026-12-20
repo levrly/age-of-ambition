@@ -159,6 +159,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
             <Atlas
               p={p}
               me={me}
+              queuedMilitary={view.seatFlow?.queued.military ?? null}
               send={send as never}
               goTo={goTo}
               tradeWith={(n) => {

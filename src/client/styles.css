@@ -1983,3 +1983,31 @@ input {
   border-left: 3px dashed var(--brass);
   padding-left: 6px;
 }
+.army-line {
+  margin: 3px 0;
+  font-size: 0.88rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.army-token {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+}
+.review-line {
+  margin: 6px 0;
+  padding: 6px 8px;
+  font-size: 0.88rem;
+  border-radius: 6px;
+  background: #fff8e6;
+  border: 1px solid var(--line);
+}
+.review-line.short {
+  border: 1.5px dashed #a8432c;
+}
+.review-line.ok {
+  border-left: 4px solid var(--brass);
+}
