@@ -1,6 +1,6 @@
 # World Analyst: plan for review
 
-**Status:** draft for Justin's review. Nothing here is built.
+**Status:** decisions made (December 20, 2026, section 5). Nothing here is built yet.
 **Date:** December 20, 2026
 **Follows:** single-player milestone and rewind (both done).
 
@@ -34,100 +34,104 @@ When asked about hidden things, it says plainly that the rules keep that private
 
 **How this is enforced, not just promised:**
 
-1. The Analyst never sees the whole game. Every fact reaches it through a small set of tools that work only on your
-   seat's view (the same `projectFor` view the screen uses).
-2. "What if" tools change only your own orders and report only your own results.
-3. A test runs every tool for each nation twice, with rivals' hidden stock changed between runs. The outputs must be
-   identical (the same check the board passed).
+1. The Analyst never sees the whole game. Scripted answers and the fact sheet are built only from your seat's view
+   (the same `projectFor` view the screen uses), and the model runs with no tools, so it cannot read files.
+2. "What if" answers change only your own orders and report only your own results.
+3. A test builds every scripted answer and the fact sheet for each nation twice, with rivals' hidden stock changed
+   between runs. The outputs must be identical (the same check the board passed).
 4. A test set of tricky questions ("what is Azhar holding?", "will Iron accept this?") must get refusals with no
    hidden numbers in them.
 
-## 3. How it answers
+## 3. How it answers: three tiers
 
-Claude reads your question and calls the engine's fact tools. Each number in the answer must come from a tool
-result, and the answer says where it came from ("from the rules", "from your ledger, round 2", "public: settled
-trade").
+Most questions never need a model. Free text goes to Haiku. Opus only reviews and recommends.
 
-**Fact tools (first set):**
+**Tier 0: scripted answers (no model, free, instant).** Buttons for the common questions, answered by engine code
+with fixed wording:
 
-| Tool | What it returns | Built from |
+| Button | What it answers | Built from |
 |---|---|---|
-| My position | Stock, free capital, shortages, assets, army | Your seat's view |
-| Income outlook | This round's projected income, line by line | Engine outlook (already exists) |
-| Preview my orders | Exact result of a set of domestic orders | `previewDomestic` (already exists) |
-| Explain my round | Each change in stock for a past round, with its cause | Your ledger and your events |
-| Harbor option | Cost, rounds covered, scored rounds, why unavailable | Same logic as the board's harbor card |
-| Attack check | Defence, groups and fuel needed | Rules and public armies |
-| Who produces | Nations that started with a farm, mine or well | Starting table (public) |
-| What happened | Public events of a round, as the game's story tells them | Public events |
-| Rule lookup | The relevant rule text | Rules documents |
+| Explain my round | Each change in your stock for a round, with its cause | Your ledger and your events |
+| What am I short of? | Shortages and who started with a producer | Engine outlook, starting table |
+| Can my factories run? | Inputs needed and what you have | Your view, rules |
+| Harbor options | Cost, rounds covered, scored rounds, why unavailable | Same logic as the board's harbor card |
+| Can I attack? | Defence, groups and fuel needed | Rules, public armies |
+| What happened? | The round's public events, as the game's story tells them | Public events |
 
-Most of these already exist in the engine or on the screen. The new work is wrapping them so they only ever see your
-seat's view, plus the "explain my round" tool.
+**Tier 1: your own questions, answered by Haiku through Claude Code.** For anything typed in, the game:
+
+1. Builds a **fact sheet** from your seat's view only: your position, income outlook, tier-0 answers that apply, the
+   public board and the rules summary. Rivals' private data is never in it.
+2. Runs Claude Code in print mode on Haiku 5.5: `claude -p --model haiku` with **no tools**, no MCP servers, no
+   settings, no saved session, from an empty folder, with the API-key variable removed so it uses your Claude Code
+   sign-in. It cannot read files, so it cannot open a save file and see a rival's stock.
+3. Checks every number in the answer against the fact sheet. An answer with a number the facts don't contain is
+   flagged on screen ("unverified number") and in the log.
+
+Tested on December 20, 2026: a factory question answered correctly in about 2 seconds, and "how much fuel does Azhar
+have?" was refused because the rules keep it private.
+
+**Tier 2: Opus reviews and recommends.** Every question, fact sheet, answer and number-check result is written to a
+local log (`.room/solo/analyst/log.jsonl`, never committed). When a game ends, and whenever you run
+`npm run analyst:review`, Claude Code on Opus reads the log for that game and writes a review:
+
+- answers that were wrong, vague, or flagged by the number check;
+- questions asked often enough to become a tier-0 button;
+- facts missing from the fact sheet;
+- recommended changes, each one numbered.
+
+Reviews go to `.room/solo/analyst/reviews/` and a running list of recommendations with their status (open, accepted,
+declined). **Nothing is changed automatically.** Recommended changes are applied in a Claude Code session after you
+approve them, committed like any other change, and can be undone.
 
 ## 4. Where it appears
 
-A small **Ask the Analyst** panel in solo games, on the side of the board. You type a question; it answers in a few
-sentences with its sources underneath. It does not interrupt or pop up uninvited.
+A small **Ask the Analyst** panel in solo games, next to the board: the tier-0 buttons, then a box for your own
+question. Answers are a few sentences with their sources underneath. It never interrupts or pops up uninvited.
 
 Group games: later, after you've tried it in solo. Each seat would get its own private Analyst.
 
-## 5. Decisions for you
+## 5. Decisions (December 20, 2026)
 
-**A1. May it recommend moves, or only explain?**
-- *Recommended:* it explains and compares options with exact numbers ("running two factories gives +10, but you'd be
-  short of fuel"), and gives a recommendation only when you ask for one ("what would you do?"). Keeps the decisions
-  yours, keeps it useful.
-- Alternatives: explain only, never recommend; or recommend freely.
-
-**A2. Which Claude model?** (cost per question is my estimate: roughly 8,000 tokens read and 600 written, before
-caching)
-
-| Model | Price per million tokens (in / out) | About per question | About per 5-round game (50 questions) |
-|---|---|---|---|
-| Claude Opus 5.5 (default) | $4 / $20 | 4–5 cents | about $2 |
-| Claude Haiku 5.5 | $0.10 / $0.50 | about 0.1 cents | about 5 cents |
-
-*Recommended:* Opus 5.5 to start, because wrong explanations would undermine trust. Measure real cost in your first
-games and switch to Haiku only if its answers pass the same test set.
-
-**A3. Who runs the conversation loop?**
-- *Default:* Anthropic's Managed Agents service hosts the loop; the game answers its tool calls from your machine.
-  It is in beta, bills session time on top of tokens, and keeps session history until deleted.
-- *Alternative (my recommendation here):* the local game server runs the loop itself with the ordinary Claude API.
-  Simpler for a local game, nothing kept server-side beyond normal API handling, and the fact tools are local code
-  anyway.
-
-**A4. Spend and sign-in.** The Analyst costs money per question, so it needs your go-ahead and your credentials:
-sign in once with `ant auth login` (a Claude Console account, separate from claude.ai), or set `ANTHROPIC_API_KEY`.
-The key is never stored in the repository. With no credentials, the panel says it's off and the game plays exactly as
-now. A spending cap per game (for example $3) would stop it with a clear message.
-
-**A5. Is intelligence (embassies, newspapers) designed first?** *Recommended:* no. The Analyst works on what you
-already know. When intelligence arrives, its reports become one more labelled source ("embassy report, may be wrong"),
-and the Analyst keeps them apart from verified facts.
+- **A1. Recommend moves, or only explain?** Not answered yet; I'm using my recommendation until you say otherwise: it
+  explains and compares options with exact numbers, and recommends only when you ask ("what would you do?").
+- **A2. Model and cost:** runs on your Claude Code subscription, not the paid API. Scripted answers first, Haiku for
+  your own questions, Opus only for reviews. No API key and no per-question charges. Model use counts against your
+  Claude Code plan's usage limits; Haiku questions are small, and one Opus review per game is the largest use.
+- **A3. Who runs it:** locally, through Claude Code, started by the game server on your Mac. Personal use only.
+- **A4. Spending:** no API account. With Claude Code not signed in, the box for typed questions says so, and the
+  scripted buttons still work.
+- **A5. Embassies and newspapers first?** My call: **no.** The Analyst works on what you already know. When
+  intelligence arrives, its reports become a separate labelled source ("embassy report, may be wrong"), kept apart
+  from verified facts.
 
 ## 6. Steps
 
-1. **Fact tools and the privacy test.** Pure engine code, no AI. Each tool tested for all four nations, including the
-   "rivals' hidden stock changed, output identical" check. Useful on its own: "Explain my round" can appear as a
-   button on the results screen.
-2. **Question test set.** About 40 questions per nation with the facts a correct answer must contain, plus 20
-   questions about hidden things that must be refused. Written before the AI part, so quality is measured, not judged
-   by eye.
-3. **The conversation.** The local server sends your question and the tool list to Claude, runs the tools it asks
-   for, and returns the answer with sources. A check flags any number in the answer that no tool returned.
-4. **The panel** in solo games, with on/off, a cost display per game and the spending cap.
-5. **Run the test set** (costs a few dollars; I'll ask before running it), fix failures, then you play with it.
+1. **Tier 0 and the privacy test.** Engine code only, no model. Each scripted answer tested for all four nations,
+   including the "rivals' hidden stock changed, output identical" check. "Explain my round" also appears on the
+   results screen.
+2. **Fact sheet and Haiku answers.** The fact sheet (same privacy test), the locked-down Claude Code call, the number
+   check, and the log.
+3. **The panel** in solo games.
+4. **Test questions.** About 40 per nation with the facts a correct answer must contain, plus 20 about hidden things
+   that must be refused, run through Haiku.
+5. **Opus review**: `npm run analyst:review` and the automatic review at the end of each game, with the
+   recommendations list.
+6. You play with it; I check the first reviews with you.
 
 ## 7. Risks
 
-- **A confident wrong answer.** Mitigations: numbers only from tools, a number check, sources under every answer, the
+- **A confident wrong answer.** Mitigations: numbers only from the fact sheet, a number check, sources under every answer, the
   test set.
-- **Leaking hidden information.** Mitigations: tools see only your seat's view; the identical-output test; refusal
+- **Leaking hidden information.** Mitigations: the fact sheet holds only your seat's view; no tools or file access; the identical-output test; refusal
   tests.
 - **It plays the game for you.** Mitigation: A1 (explain by default, recommend only when asked).
-- **Cost creep.** Mitigations: per-game cap, cost shown, prompt caching of the fixed instructions and rules.
+- **Using up your Claude Code limits.** Mitigations: scripted answers first, Haiku for questions, one Opus review
+  per game; the log shows how many model calls each game made.
+- **Opus reviews see only the log**, which holds your seat's fact sheets, so they cannot leak hidden information
+  back into a game either.
+- **A Claude Code update changes the command-line options.** Mitigation: the call is in one place, and a test runs it
+  with a fixed question.
 
 ## 8. Not in this plan
 
