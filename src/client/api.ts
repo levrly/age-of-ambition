@@ -1,7 +1,7 @@
 /** Client ↔ room API. Session tokens live in sessionStorage: one per tab, kept across a refresh. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CommandBody, NationId } from '../engine/types.js';
-import type { RoomView } from '../server/protocol.js';
+import type { RoomMeta, RoomView } from '../server/protocol.js';
 
 export type Session = { kind: 'seat'; token: string; nation: NationId; rejoinCode: string } | { kind: 'facilitator'; token: string };
 
@@ -72,27 +72,40 @@ export interface CommandOutcome {
 
 /** Poll the room once a second. Returns the latest view and a connection status. */
 export function useRoom(session: Session | null, onLost: () => void) {
-  const [view, setView] = useState<RoomView | null>(null);
+  // The view is stored with the token it was fetched for. After a switch (a seat tab opening the facilitator link,
+  // say) nothing from the old session is shown, even if one of its requests answers late.
+  const [state, setState] = useState<{ token: string; view: RoomView } | null>(null);
+  const view = session && state?.token === session.token ? state.view : null;
   const [offline, setOffline] = useState(false);
   const rev = useRef(0);
   const clockSkew = useRef(0);
   const lostRef = useRef(onLost);
   lostRef.current = onLost;
+  const current = useRef(session?.token ?? null);
+  current.current = session?.token ?? null;
 
   const refresh = useCallback(async () => {
     if (!session) return;
+    const token = session.token;
     try {
       // The facilitator always fetches in full so seat connection lights stay current.
       const since = session.kind === 'seat' && rev.current ? `?since=${rev.current}` : '';
-      const r = await api<{ unchanged?: boolean; rev: number; serverNow: number; view?: RoomView }>(`/api/state${since}`, session.token);
+      const r = await api<{ unchanged?: boolean; rev: number; serverNow: number; view?: RoomView } & Partial<RoomMeta>>(`/api/state${since}`, token);
+      if (current.current !== token) return; // answered after a session switch
       setOffline(false);
       clockSkew.current = (r.view?.serverNow ?? r.serverNow) - Date.now();
-      if (r.unchanged) return;
+      if (r.unchanged) {
+        // Game state unchanged; the room metadata (clock, connection lights, time-up) may still have moved.
+        const { ok: _ok, unchanged: _u, view: _v, ...meta } = r as Record<string, unknown>;
+        setState((s) => (s && s.token === token ? { token, view: { ...s.view, ...(meta as Partial<RoomMeta>) } } : s));
+        return;
+      }
       if (r.view) {
         rev.current = r.view.rev;
-        setView(r.view);
+        setState({ token, view: r.view });
       }
     } catch (e) {
+      if (current.current !== token) return;
       if (e instanceof ApiError && e.status === 401) lostRef.current();
       else setOffline(true);
     }
@@ -100,7 +113,7 @@ export function useRoom(session: Session | null, onLost: () => void) {
 
   useEffect(() => {
     rev.current = 0;
-    setView(null);
+    setState(null);
     if (!session) return;
     void refresh();
     const t = setInterval(() => void refresh(), 1000);

@@ -7,7 +7,8 @@ import { BUILD_KINDS, MERIDIAN_STRAIT_V0_1 as S, TIERS } from '../scenario/merid
 import { rulesFor } from '../scenario/rulesets.js';
 import { api, type CommandOutcome, type Session } from './api.js';
 import { Board } from './Board.js';
-import { FlowBar, FlowWhatNow, OutlookPanel, StageTrack } from './Flow.js';
+import { DraftBaseline, matching, schedule, type Keyed } from './drafts.js';
+import { FlowBar, FlowWhatNow, harborWindow, OutlookPanel, StageTrack } from './Flow.js';
 import { HowToPlayButton, WhatNow } from './Guide.js';
 import { StoryPanels } from './Story.js';
 import {
@@ -49,6 +50,13 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
     });
   };
   const [showCode, setShowCode] = useState(false);
+  // Unsaved Orders-phase changes, so Ready and Close can offer to save them first.
+  const [ordersDirty, setOrdersDirty] = useState(false);
+  const saveOrdersRef = useRef<(() => Promise<boolean>) | null>(null);
+  const registerOrders = (dirty: boolean, save: () => Promise<boolean>) => {
+    saveOrdersRef.current = save;
+    setOrdersDirty(dirty);
+  };
   // Nations someone (a person, or in v0.2 the computer) is playing.
   const seated = view.seats.filter((x) => x.claimed || x.bot).map((x) => x.nation);
   const bots = view.seats.filter((x) => x.bot).map((x) => x.nation);
@@ -95,7 +103,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
       {offline && <div className="banner err">Connection lost. Retrying…</div>}
       {flow ? (
         <>
-          <FlowBar view={view} token={session.token} serverNow={serverNow} me={me.id} />
+          <FlowBar view={view} token={session.token} serverNow={serverNow} me={me.id} unsaved={ordersDirty && p.phase === 'DOMESTIC' ? () => saveOrdersRef.current?.() ?? Promise.resolve(true) : null} />
           <FlowWhatNow view={view} me={me} goTo={goTo} />
         </>
       ) : (
@@ -124,8 +132,20 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
           {tab === 'nation' && <NationTab p={p} me={me} />}
           {tab === 'trade' && <TradeTab p={p} me={me} send={send} seated={seated} bots={bots} />}
           {tab === 'harbors' && <HarborsTab p={p} me={me} send={send} />}
-          {tab === 'domestic' && <DomesticTab p={p} me={me} send={send} token={session.token} />}
-          {tab === 'orders' && (flow ? <OrdersStage p={p} me={me} send={send} token={session.token} seatFlow={view.seatFlow} /> : <OrdersTab p={p} me={me} send={send} />)}
+          {/* Order screens stay mounted while another tab is open, so a half-made plan survives a look at the trade
+              or harbor tabs. Each phase starts fresh (key), from the stock the player holds then. */}
+          {!flow && (
+            <div style={{ display: tab === 'domestic' ? undefined : 'none' }}>
+              <DomesticTab key={`${p.round}-${p.phase}`} p={p} me={me} send={send} token={session.token} />
+            </div>
+          )}
+          <div style={{ display: tab === 'orders' ? undefined : 'none' }}>
+            {flow ? (
+              <OrdersStage key={`${p.round}-${p.phase}`} p={p} me={me} send={send} token={session.token} seatFlow={view.seatFlow} register={registerOrders} />
+            ) : (
+              <OrdersTab key={`${p.round}-${p.phase}`} p={p} me={me} send={send} />
+            )}
+          </div>
           {tab === 'final' && p.final && <FinalTab p={p} me={me.id} />}
         </div>
       </main>
@@ -625,9 +645,11 @@ function HarborsTab({ p, me, send }: { p: Projection; me: OwnNationView; send: S
     <div className="stack">
       {p.phase !== 'DIPLOMACY' && <Notice kind="info">Harbor requests and bids are made during Diplomacy.</Notice>}
       {p.phase === 'DIPLOMACY' && <Notice kind="info">Exclusive slots go to the highest bid at phase close (on a tie, the bid locked in first wins). Bids stay secret until then. Losing bids pay nothing. A new request at the same harbor replaces your earlier one.</Notice>}
-      {p.phase === 'DIPLOMACY' && p.round === S.rounds && <Notice kind="warn">Final round: rights bought now would start in round {S.rounds + 1}, after the game ends, so they score nothing.</Notice>}
-      {p.phase === 'DIPLOMACY' && p.round === S.rounds - 1 && (
-        <Notice kind="info">Rights bought now start in round {S.rounds}. The final harbor score averages rounds {S.scoring.sustainedRounds.join(' and ')}, so they count half.</Notice>
+      {p.phase === 'DIPLOMACY' && (
+        <Notice kind={p.round === S.rounds ? 'warn' : 'info'}>
+          {harborWindow(p.round)}
+          {p.round < S.rounds && ` Ordinary access lasts 1 round (round ${p.round + 1}).`}
+        </Notice>
       )}
       {HARBORS.map((h) => (
         <HarborCard key={h} h={h} p={p} me={me} send={send} />
@@ -667,7 +689,8 @@ function DomesticTab({ p, me, send, token, onDraft }: { p: Projection; me: OwnNa
   const [factories, setFactories] = useState(submitted?.factoriesToRun ?? Math.min(me.assets.factory, me.inventory.iron, me.inventory.fuel));
   const [pairs, setPairs] = useState(submitted?.grainPairsToSell ?? 0);
   const [priority, setPriority] = useState<PaymentToken[]>(submitted?.paymentPriority ?? DEFAULT_PRIORITY);
-  const [preview, setPreview] = useState<DomesticPreview | null>(null);
+  // Each preview is stored with the plan it was computed for. An answer for an older plan is never shown as current.
+  const [previewFor, setPreviewFor] = useState<Keyed<DomesticPreview> | null>(null);
   const { msg, show } = useOutcome();
   const relevant = (t: PaymentToken) =>
     t.kind === 'HOME_GROUPS' ? me.groups.some((g) => g.location === 'HOME') : t.kind === 'HARBOR_GROUPS' ? me.groups.some((g) => g.location === t.harbor) : p.harbors[t.harbor].control === me.id;
@@ -683,17 +706,15 @@ function DomesticTab({ p, me, send, token, onDraft }: { p: Projection; me: OwnNa
     }),
     [runF, pairs, maxPairs, priority, buy, sellLots, market],
   );
+  const planKey = JSON.stringify([orders, p.round, p.phase, me.inventory]);
+  const preview = matching(previewFor, planKey);
   useEffect(() => onDraft?.(orders, preview), [orders, preview]);
 
   useEffect(() => {
     if (!live) return;
-    const t = setTimeout(() => {
-      api<{ preview: DomesticPreview }>('/api/preview/domestic', token, { orders })
-        .then((r) => setPreview(r.preview))
-        .catch(() => setPreview(null));
-    }, 200);
-    return () => clearTimeout(t);
-  }, [orders, live, token, p.round, me.inventory.capital, me.inventory.iron, me.inventory.fuel, me.inventory.grain]);
+    // Cancelled when the plan changes again, so a slow answer for an older plan is dropped.
+    return schedule(planKey, () => api<{ preview: DomesticPreview }>('/api/preview/domestic', token, { orders }).then((r) => r.preview), setPreviewFor);
+  }, [planKey, live, token]);
 
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
@@ -990,15 +1011,21 @@ function OrdersTab({ p, me, send, embedded }: { p: Projection; me: OwnNationView
 
 // ---------------- v0.2 Orders phase: economy, builds and army on one screen ----------------
 
-function OrdersStage({ p, me, send, token, seatFlow }: { p: Projection; me: OwnNationView; send: Send; token: string; seatFlow: SeatFlow | null }) {
+function OrdersStage({ p, me, send, token, seatFlow, register }: { p: Projection; me: OwnNationView; send: Send; token: string; seatFlow: SeatFlow | null; register: (dirty: boolean, save: () => Promise<boolean>) => void }) {
   const live = p.phase === 'DOMESTIC';
   const [dom, setDom] = useState<{ orders: DomesticOrders; preview: DomesticPreview | null } | null>(null);
   const [draft, setDraft] = useState<{ military: { assignments: Record<string, GroupAssignment> }; investment: { builds: Partial<Record<BuildKind, number>>; restorations: HarborId[] } } | null>(null);
   const [msgs, setMsgs] = useState<{ kind: 'ok' | 'err'; text: string }[]>([]);
   const queued = seatFlow?.queued ?? { military: null, investment: null };
   const after = dom?.preview?.ok ? dom.preview.after! : null;
-  const save = async (andReady: boolean) => {
-    if (!dom) return;
+  // What is on screen now, and what it was when last saved (or when the screen opened, if nothing changed since).
+  const current = dom && draft ? JSON.stringify([dom.orders, draft]) : null;
+  const baseline = useRef(new DraftBaseline()).current;
+  baseline.observe(current);
+  const dirty = live && baseline.dirty(current);
+  const save = async (andReady: boolean): Promise<boolean> => {
+    if (!dom) return false;
+    const snapshot = current;
     const out: { kind: 'ok' | 'err'; text: string }[] = [];
     const r1 = await send('SUBMIT_DOMESTIC_ORDERS', dom.orders);
     if (!r1.accepted) out.push({ kind: 'err', text: `Economy: ${r1.message ?? r1.code}` });
@@ -1012,12 +1039,18 @@ function OrdersStage({ p, me, send, token, seatFlow }: { p: Projection; me: OwnN
         if (!r3.accepted) out.push({ kind: 'err', text: `Builds: ${r3.message ?? r3.code}` });
       }
     }
-    if (!out.length) {
+    const ok = !out.length;
+    if (ok) {
+      baseline.saved(snapshot); // later edits made while this was saving still count as unsaved
       out.push({ kind: 'ok', text: andReady ? "Orders saved. You are ready." : 'Orders saved. You can change them until the phase ends.' });
       if (andReady) await api('/api/ready', token, { ready: true, round: p.round, phase: p.phase }).catch((e: Error) => out.push({ kind: 'err', text: e.message }));
     }
     setMsgs(out);
+    return ok;
   };
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => register(dirty, () => saveRef.current(false)), [dirty]);
   const saved = me.orders.domestic;
   return (
     <div className="stack">
@@ -1032,8 +1065,14 @@ function OrdersStage({ p, me, send, token, seatFlow }: { p: Projection; me: OwnN
           <ActionButton kind="ghost" onClick={() => save(true)}>
             Save and I'm ready
           </ActionButton>
-          <span className={saved ? 'ok' : 'muted'}>
-            {saved ? '✓ Saved' : 'Not saved yet. If you save nothing: every factory you can supply runs, nothing is bought, sold or built, and your army holds.'}
+          <span className={dirty ? 'warn-text' : saved ? 'ok' : 'muted'}>
+            {dirty
+              ? saved
+                ? 'You have changes that are not saved yet. Your last saved orders still stand.'
+                : 'Your changes are not saved yet.'
+              : saved
+                ? '✓ Saved'
+                : 'Not saved yet. If you save nothing: every factory you can supply runs, nothing is bought, sold or built, and your army holds.'}
           </span>
         </div>
       )}

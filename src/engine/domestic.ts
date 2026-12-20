@@ -203,7 +203,8 @@ export function closeDomestic(ctx: Ctx): void {
       }
       const loc = token.kind === 'HOME_GROUPS' ? 'HOME' : token.harbor;
       const cost = loc === 'HOME' ? S.military.homeUpkeep : S.military.foreignUpkeep; // D8
-      for (const grp of nation.groups.filter((x) => x.location === loc)) {
+      // A group already sent home unpaid this round is not charged or listed again under home groups.
+      for (const grp of nation.groups.filter((x) => x.location === loc && !unpaidGroups.includes(x.id))) {
         if (!shortfall && inv.capital >= cost) {
           inv.capital -= cost;
           L.upkeepPaid += cost;

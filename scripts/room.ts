@@ -25,7 +25,9 @@ const port = Number(opt('--port', '5174'));
 const host = flag('--lan') ? '0.0.0.0' : '127.0.0.1';
 const saveFile = opt('--save', '.room/room.json');
 if (flag('--new') && existsSync(saveFile)) {
-  const archived = saveFile.replace(/\.json$/, `.${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  // Archive under a new name even when the save file has no .json extension (otherwise the old room would resume).
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const archived = /\.json$/.test(saveFile) ? saveFile.replace(/\.json$/, `.${stamp}.json`) : `${saveFile}.${stamp}`;
   renameSync(saveFile, archived);
   console.log(`Previous room archived to ${archived}`);
 }

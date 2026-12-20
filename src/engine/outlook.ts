@@ -6,10 +6,11 @@
 import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
 import { rulesOf } from '../scenario/rulesets.js';
 import { harborBenefit } from './briefing.js';
+import { closeDomestic } from './domestic.js';
 import { available } from './reservations.js';
-import { incomePoints, militaryPoints, reservesPoints, scoreFromInputs } from './scoring.js';
-import type { Game, NationId, Resource, Stock } from './types.js';
-import { HARBOR_IDS, NATION_IDS, RESOURCES } from './util.js';
+import { incomePoints, militaryPoints, netOperatingIncome, reservesPoints, scoreFromInputs } from './scoring.js';
+import type { Game, NationId, Resource, RoundLedger, Stock } from './types.js';
+import { Ctx, HARBOR_IDS, NATION_IDS, RESOURCES } from './util.js';
 
 export interface PowerParts {
   round: number;
@@ -34,8 +35,13 @@ export interface Outlook {
    * recorded. Null before then. Uses only this nation's records.
    */
   final: Omit<PowerParts, 'round'> | null;
-  /** This round, if domestic operations ran now with the default orders (all factories the stock allows). */
-  projectedIncome: { total: number; lines: { label: string; amount: number }[] };
+  /**
+   * This round's net operating income (what the income score counts; builds and harbor rights are paid separately).
+   * - estimate: before trades settle, with the default orders (every factory the stock allows);
+   * - saved / default: in the Orders phase, computed by the rules engine with your saved orders, or the defaults;
+   * - actual: after the round's economy has run.
+   */
+  projectedIncome: { total: number; lines: { label: string; amount: number }[]; basis: 'estimate' | 'saved' | 'default' | 'actual' };
   /** Goods after this round's agreed trades settle. */
   expectedStock: Stock;
   shortages: { good: Resource; need: number; have: number; why: string }[];
@@ -85,30 +91,70 @@ function ownFinal(g: Game, n: NationId): Omit<PowerParts, 'round'> | null {
   return { utilization: x.utilizedInfrastructure, income: x.netIncomePoints, reserves: x.reserves, harbors: x.strategic, military: x.military, total: x.total };
 }
 
-/** Stock once this round's locked trades settle (incoming goods included; only valid before DOMESTIC). */
-function afterTrades(g: Game, n: NationId): Stock {
+/** Stock once this round's locked trades settle (incoming goods included; only valid before DOMESTIC), and the trades' net capital including shipping fees. */
+function afterTrades(g: Game, n: NationId): { stock: Stock; tradeCapital: number } {
   const s = { ...g.nations[n].inventory };
-  if (g.phase !== 'BRIEFING' && g.phase !== 'DIPLOMACY') return s;
+  let tradeCapital = 0;
+  if (g.phase !== 'BRIEFING' && g.phase !== 'DIPLOMACY') return { stock: s, tradeCapital };
   for (const t of g.trades) {
-    if (t.status !== 'LOCKED' || !t.parties.includes(n)) continue;
+    if (t.status !== 'LOCKED') continue;
+    // A carrier that is not a party still earns its fee.
+    if (!t.parties.includes(n)) {
+      if (t.carrier === n) {
+        s.capital += t.fee;
+        tradeCapital += t.fee;
+      }
+      continue;
+    }
     const other = t.parties[0] === n ? t.parties[1] : t.parties[0];
     for (const k of ['capital', ...RESOURCES] as const) s[k] += (t.outbound[other]![k] ?? 0) - (t.outbound[n]![k] ?? 0);
-    if (t.feePayer === n) s.capital -= t.fee;
-    if (t.carrier === n) s.capital += t.fee;
+    tradeCapital += (t.outbound[other]!.capital ?? 0) - (t.outbound[n]!.capital ?? 0);
+    if (t.feePayer === n) {
+      s.capital -= t.fee;
+      tradeCapital -= t.fee;
+    }
+    if (t.carrier === n) {
+      s.capital += t.fee;
+      tradeCapital += t.fee;
+    }
   }
-  return s;
+  return { stock: s, tradeCapital };
+}
+
+/** Income lines from a round ledger, exactly as net operating income counts them. */
+function ledgerLines(L: RoundLedger): { label: string; amount: number }[] {
+  const lines: { label: string; amount: number }[] = [];
+  const add = (label: string, amount: number) => amount && lines.push({ label, amount });
+  if (L.market?.buyCost) add('Outside market purchases', -L.market.buyCost);
+  add(`Feeding your people (${L.grainConsumed} grain)`, L.foodRevenue);
+  add(`${L.factoriesRun} factor${L.factoriesRun === 1 ? 'y' : 'ies'} running`, L.factoryRevenue);
+  add('Grain sold', L.grainSaleRevenue);
+  if (L.market?.saleRevenue) add('Outside market sales', L.market.saleRevenue);
+  add('Harbor trade income', L.harborCommercialIncome);
+  add("This round's trades and shipping fees", L.tradeNetCapital);
+  add('Army upkeep', -L.upkeepPaid);
+  add('Holding occupied harbors', -L.occupationPaid);
+  return lines;
+}
+
+/** The Orders phase: this nation's economy run by the rules engine on a copy, with its saved orders or the defaults. */
+function ordersPhaseIncome(g: Game, n: NationId): Outlook['projectedIncome'] {
+  const copy = structuredClone(g);
+  closeDomestic(new Ctx(copy)); // nations' economies are independent here; only this nation's ledger is read
+  const L = copy.nations[n].ledger;
+  return { lines: ledgerLines(L), total: netOperatingIncome(L), basis: g.domesticOrders[n] ? 'saved' : 'default' };
 }
 
 export function nationOutlook(g: Game, n: NationId): Outlook {
   const rules = rulesOf(g);
   const nation = g.nations[n];
-  const stock = afterTrades(g, n);
+  const { stock, tradeCapital } = afterTrades(g, n);
   const beforeDomestic = g.phase === 'BRIEFING' || g.phase === 'DIPLOMACY' || g.phase === 'DOMESTIC';
   const factories = nation.assets.factory;
 
-  // Projected income for the round (zero once domestic operations have run).
+  // This round's operating income: estimated before trades settle, exact in the Orders phase, actual afterwards.
   const lines: { label: string; amount: number }[] = [];
-  if (beforeDomestic) {
+  if (g.phase === 'BRIEFING' || g.phase === 'DIPLOMACY') {
     const eat = Math.min(S.food.demand, stock.grain);
     const runs = Math.min(factories, Math.floor(stock.iron / S.factory.iron), Math.floor(stock.fuel / S.factory.fuel));
     if (eat) lines.push({ label: `Feeding your people (${eat} grain)`, amount: eat * S.food.capitalPerGrain });
@@ -116,14 +162,23 @@ export function nationOutlook(g: Game, n: NationId): Outlook {
     let commerce = 0;
     for (const h of HARBOR_IDS) if (g.harbors[h].control.kind === 'NEUTRAL') commerce += harborBenefit(g, n, h).commerce;
     if (commerce) lines.push({ label: 'Harbor trade income', amount: commerce });
+    if (tradeCapital) lines.push({ label: "This round's agreed trades and shipping fees", amount: tradeCapital });
     const home = nation.groups.filter((x) => x.location === 'HOME').length;
     const abroad = nation.groups.length - home;
     const upkeep = home * S.military.homeUpkeep + abroad * S.military.foreignUpkeep;
     if (upkeep) lines.push({ label: `Army upkeep (${nation.groups.length} group${nation.groups.length === 1 ? '' : 's'})`, amount: -upkeep });
-    const held = HARBOR_IDS.filter((h) => g.harbors[h].atRoundStart.occupier === n).length;
-    if (held) lines.push({ label: 'Holding occupied harbors', amount: -held * S.occupation.upkeep });
+    const held = HARBOR_IDS.filter((h) => g.harbors[h].atRoundStart.occupier === n);
+    if (held.length) lines.push({ label: 'Holding occupied harbors', amount: -held.length * S.occupation.upkeep });
+    // A restored harbor you hold pays its commerce once its occupation fee is paid (decision log I1).
+    const restored = held.filter((h) => g.harbors[h].atRoundStart.condition === 'FUNCTIONAL').length;
+    if (restored) lines.push({ label: 'Trade at restored harbors you hold (after their fee)', amount: restored * S.occupation.restored.commerce });
   }
-  const total = lines.reduce((s, l) => s + l.amount, 0);
+  const projectedIncome: Outlook['projectedIncome'] =
+    g.phase === 'DOMESTIC'
+      ? ordersPhaseIncome(g, n)
+      : g.phase === 'ORDERS' || g.phase === 'RESOLUTION'
+        ? { lines: ledgerLines(nation.ledger), total: netOperatingIncome(nation.ledger), basis: 'actual' }
+        : { lines, total: lines.reduce((s, l) => s + l.amount, 0), basis: 'estimate' };
 
   // Shortages: inputs for every factory you own, and food.
   const shortages: Outlook['shortages'] = [];
@@ -180,5 +235,5 @@ export function nationOutlook(g: Game, n: NationId): Outlook {
     ops.push({ kind: 'harbor', text: `A harbor agreement adds harbor points every round it is active (Secured access: ${S.tiers.SECURED.price} capital, 2 rounds).` });
   }
 
-  return { provisional: lastPower(g, n), final: ownFinal(g, n), projectedIncome: { total, lines }, expectedStock: stock, shortages, opportunities: g.phase === 'FINAL' ? [] : ops };
+  return { provisional: lastPower(g, n), final: ownFinal(g, n), projectedIncome, expectedStock: stock, shortages, opportunities: g.phase === 'FINAL' ? [] : ops };
 }

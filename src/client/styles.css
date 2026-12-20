@@ -56,6 +56,10 @@ small {
 .ok {
   color: var(--ok);
 }
+.warn-text {
+  color: var(--warn, #9a6a00);
+  font-weight: 600;
+}
 .err {
   color: var(--err);
 }

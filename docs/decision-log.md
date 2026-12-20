@@ -207,6 +207,33 @@ Full delta: [docs/rules/meridian-strait-v0.2-delta.md](rules/meridian-strait-v0.
 ### V8: No rebalancing yet
 - **Ruling (design side):** military costs, combat, harbor values, construction costs and scoring weights stay as in v0.1.
 
+## Playtest reliability fixes (December 20, 2026), no rule effect
+
+From the outside review of commit 0ac714a. No number, rule or recorded game changed: both fixtures and both
+simulated games replay to their recorded fingerprints.
+
+- **R1, the clock:** unpausing restarts a clock that was running when the pause began, and a phase closed during a
+  pause starts its clock on resume. Reset gives the current player phase's full length in v0.2 rooms (Negotiate 4
+  minutes, not the engine's 3).
+- **R2, Orders drafts:** the order screens stay open in the background when another tab is viewed, so a half-made plan
+  survives. "Saved" shows only when the screen matches the last save. Ready and Close the phase offer to save unsaved
+  changes first, or to go ahead without them.
+- **R3, exact preview:** each preview is tied to the plan it was computed for, and a late answer for an older plan is
+  dropped. Build budgets use only a preview of the plan on screen.
+- **R4, income forecast:** in the Orders phase the rules engine computes it with the saved orders, or the defaults, so
+  it matches the preview and the recorded income. Before trades settle the estimate includes agreed trade capital,
+  shipping fees and a restored harbor's commerce after its fee.
+- **R5, score wording:** the screens say which parts are averaged over rounds 4 and 5 (economy, income, harbors), which
+  count the end state (savings, army), and when a harbor right bought now is active and how much of it scores.
+- **R6, room guards:** Ready cannot start the game from the lobby. Queued army and build orders must name the current
+  phase. Every command must name its round and phase, while a retried request still gets its first answer.
+- **R7, HTTP:** a malformed address gets a 400 answer instead of stopping the server. An "unchanged" poll still carries
+  the room metadata (clock, time-up, connection lights).
+- **R8, session switch:** a tab that changes session (a seat tab opening the facilitator link) never shows the old
+  session's view, even if a request answers late.
+- **R9, small fixes:** a group sent home unpaid is listed once in the upkeep record. The end-of-game story no longer
+  says "Peace held" after tied attacks. `--new` archives a save file with no `.json` extension instead of resuming it.
+
 ## Change control
 
 New rulings are added here with a date and source before code depends on them. Changes to numbers in the rulebook need a new scenario version; the engine doesn't change them on its own.

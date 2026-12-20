@@ -174,8 +174,9 @@ export function buildStory(g: Game): GameStory {
   const shopper = NATION_IDS.reduce((a, b) => (marketUnits[b] > marketUnits[a] ? b : a));
   if (marketUnits[shopper] > 0) highlights.push({ title: 'Best market customer', text: `${short(shopper)} bought ${marketUnits[shopper]} ${marketUnits[shopper] === 1 ? 'unit' : 'units'} from the outside market.` });
 
-  const firstShot = g.events.find((e) => e.type === 'HARBOR_CAPTURED' || e.type === 'ATTACK_REPELLED');
-  if (firstShot) highlights.push({ title: 'First shot', text: `${short(firstShot.data['by'] as NationId)} attacked ${harbor(firstShot.data['harbor'])} in round ${firstShot.round}.` });
+  // Tied attacks cancel out (ATTACK_NOT_SELECTED) but are still attacks: the game was not peaceful.
+  const firstShot = g.events.find((e) => e.type === 'HARBOR_CAPTURED' || e.type === 'ATTACK_REPELLED' || e.type === 'ATTACK_NOT_SELECTED');
+  if (firstShot) highlights.push({ title: 'First shot', text: `${short((firstShot.data['by'] ?? firstShot.data['nation']) as NationId)} attacked ${harbor(firstShot.data['harbor'])} in round ${firstShot.round}.` });
   else highlights.push({ title: 'Peace held', text: 'Nobody attacked a harbor all game.' });
 
   return { rounds, partners, strangers, rivalries, highlights };

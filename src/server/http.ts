@@ -62,7 +62,12 @@ function bearer(req: IncomingMessage): string | null {
 
 function serveStatic(root: string, urlPath: string, res: ServerResponse) {
   const rootAbs = resolve(root);
-  let rel = decodeURIComponent(urlPath.split('?')[0]!);
+  let rel: string;
+  try {
+    rel = decodeURIComponent(urlPath.split('?')[0]!);
+  } catch {
+    return send(res, 400, { ok: false, code: 'BAD_URL', message: 'Malformed address' });
+  }
   if (rel === '/' || !extname(rel)) rel = '/index.html'; // single-page app
   const file = resolve(join(rootAbs, normalize(rel)));
   if (!file.startsWith(rootAbs + sep)) return send(res, 403, { ok: false, code: 'FORBIDDEN', message: 'Forbidden' });
@@ -84,7 +89,12 @@ function serveStatic(root: string, urlPath: string, res: ServerResponse) {
 export function createRoomServer(room: Room, opts: { clientDir: string; log?: (line: string) => void }): Server {
   const log = opts.log ?? (() => {});
   return createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://local');
+    let url: URL;
+    try {
+      url = new URL(req.url ?? '/', 'http://local');
+    } catch {
+      return send(res, 400, { ok: false, code: 'BAD_URL', message: 'Malformed address' }); // never let a bad URL stop the room
+    }
     const path = url.pathname;
     try {
       if (!path.startsWith('/api/')) {
@@ -97,7 +107,11 @@ export function createRoomServer(room: Room, opts: { clientDir: string; log?: (l
         if (path === '/api/state') {
           const since = Number(url.searchParams.get('since') ?? 0);
           const r = room.view(token);
-          if (r.ok && since && since === r.view.rev) return send(res, 200, { ok: true, unchanged: true, rev: r.view.rev, serverNow: r.view.serverNow });
+          // Unchanged game state: still send the small room metadata, since connection lights and "time is up" change with the clock alone.
+          if (r.ok && since && since === r.view.rev) {
+            const { projection: _p, seatFlow: _s, admin: _a, ...meta } = r.view;
+            return send(res, 200, { ok: true, unchanged: true, ...meta });
+          }
           return reply(res, r);
         }
         if (path === '/api/facilitator/export') return reply(res, room.export(token));

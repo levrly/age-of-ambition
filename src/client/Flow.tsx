@@ -35,7 +35,7 @@ export function StageTrack({ round, stage }: { round: number; stage: Stage }) {
 }
 
 /** Seat-side timer controls: Ready, one +30 seconds, and Close the phase once time is up. */
-export function FlowBar({ view, token, serverNow, me }: { view: RoomView; token: string; serverNow: () => number; me: NationId }) {
+export function FlowBar({ view, token, serverNow, me, unsaved = null }: { view: RoomView; token: string; serverNow: () => number; me: NationId; /** Saves unsaved Orders changes (true on success); null when there are none. */ unsaved?: (() => Promise<boolean>) | null }) {
   const flow = view.flow!;
   const p = view.projection;
   const [err, setErr] = useState<string | null>(null);
@@ -56,8 +56,16 @@ export function FlowBar({ view, token, serverNow, me }: { view: RoomView; token:
   const open = (p.me?.trades ?? []).filter((t) => t.round === p.round && t.status === 'PROPOSED');
   const toAnswer = open.filter((t) => t.requiredApprovers.includes(me) && !t.approvals.includes(me)).length;
   const waitingOthers = open.length - toAnswer;
-  const [confirming, setConfirming] = useState(false);
+  // Which question the bar is asking before Ready or Close: open trades, or Orders changes that aren't saved.
+  const [confirming, setConfirming] = useState<false | 'trades' | 'orders-ready' | 'orders-close'>(false);
   useEffect(() => setConfirming(false), [p.round, p.phase]);
+  const ready = () => call('/api/ready', { ready: true });
+  const close = () => call('/api/close-phase', {});
+  const saveThen = async (next: () => Promise<void>) => {
+    setConfirming(false);
+    if (unsaved && !(await unsaved())) return setErr('Your orders could not be saved: see the message under the orders.');
+    await next();
+  };
   const call = async (path: string, body: object) => {
     setErr(null);
     try {
@@ -103,22 +111,44 @@ export function FlowBar({ view, token, serverNow, me }: { view: RoomView; token:
           +{flow.extendSeconds}s
         </button>
         {closable && (
-          <button className="btn danger small" onClick={() => call('/api/close-phase', {})}>
+          <button className="btn danger small" onClick={() => (unsaved ? setConfirming('orders-close') : close())}>
             Close the phase
           </button>
         )}
         <button
           className={`btn ${iAmReady ? 'ghost' : 'primary'}`}
           onClick={() => {
-            if (!iAmReady && flow.stage === 'NEGOTIATE' && open.length > 0 && !confirming) return setConfirming(true);
+            if (!iAmReady && flow.stage === 'NEGOTIATE' && open.length > 0 && confirming !== 'trades') return setConfirming('trades');
+            if (!iAmReady && unsaved) return setConfirming('orders-ready');
             setConfirming(false);
             return call('/api/ready', { ready: !iAmReady });
           }}
         >
-          {iAmReady ? 'Not ready yet' : confirming ? 'Ready anyway' : flow.stage === 'RESULTS' ? "I've read the results" : "I'm ready"}
+          {iAmReady ? 'Not ready yet' : confirming === 'trades' ? 'Ready anyway' : flow.stage === 'RESULTS' ? "I've read the results" : "I'm ready"}
         </button>
       </div>
-      {confirming && !iAmReady && (
+      {(confirming === 'orders-ready' || confirming === 'orders-close') && (
+        <Notice kind="warn">
+          You changed your orders but haven't saved them.{' '}
+          <button className="btn primary small" onClick={() => saveThen(confirming === 'orders-ready' ? ready : close)}>
+            {confirming === 'orders-ready' ? "Save and I'm ready" : 'Save and close the phase'}
+          </button>{' '}
+          <button
+            className="btn ghost small"
+            onClick={() => {
+              const go = confirming === 'orders-ready' ? ready : close;
+              setConfirming(false);
+              void go();
+            }}
+          >
+            {confirming === 'orders-ready' ? 'Ready without these changes' : 'Close without these changes'}
+          </button>{' '}
+          <button className="linklike" onClick={() => setConfirming(false)}>
+            Keep editing
+          </button>
+        </Notice>
+      )}
+      {confirming === 'trades' && !iAmReady && (
         <Notice kind="warn">
           {[
             toAnswer > 0 && `${toAnswer} trade${toAnswer === 1 ? ' is' : 's are'} waiting for your answer`,
@@ -135,6 +165,19 @@ export function FlowBar({ view, token, serverNow, me }: { view: RoomView; token:
       {err && <Notice kind="err">{err}</Notice>}
     </div>
   );
+}
+
+/** When a right bought this round is active, and how much of it the final score counts (rounds 4 and 5 are averaged). */
+export function harborWindow(round: number): string {
+  const [ra, rb] = S.scoring.sustainedRounds as [number, number];
+  const from = round + 1;
+  const to = round + 2; // secured access and both concessions last 2 rounds; ordinary access only the first of these
+  const scored = [ra, rb].filter((r) => r >= from && r <= to).length;
+  if (from > rb) return `Rights bought now would start in round ${from}, after the game ends, so they score nothing.`;
+  const when = `A 2-round right bought now is active in rounds ${from} and ${to}`;
+  if (scored === 2) return `${when}: both scored rounds, so it counts in full.`;
+  if (scored === 1) return `${when}: one of the two scored rounds (${ra} and ${rb}), so it counts half.`;
+  return `${when}. Only rounds ${ra} and ${rb} score, so it adds shipping and income now but no points unless you renew it.`;
 }
 
 /** What to do now, for the three v0.2 phases. */
@@ -155,7 +198,7 @@ export function FlowWhatNow({ view, me, goTo }: { view: RoomView; me: OwnNationV
     case 'LOBBY':
       title = 'Get ready';
       steps = [
-        'You win with National Power: a busy economy, steady income and savings (up to 50 points), harbors (up to 40) and a paid army (up to 10). Only rounds 4 and 5 count, so build up first.',
+        `You win with National Power. Economy in use (up to 20), income (up to 20) and harbors (up to 40) are averaged over rounds ${S.scoring.sustainedRounds[0]} and ${S.scoring.sustainedRounds[1]}. Savings (up to 10) and paid army groups (up to 10) count what you hold at the end. Earlier rounds score nothing directly: use them to build up.`,
         <>Look at {link('nation', 'your nation')}: what you produce, what your factories need, and the opportunities listed there.</>,
         <>Open How to play (top right) for the one-page rules.</>,
       ];
@@ -170,7 +213,7 @@ export function FlowWhatNow({ view, me, goTo }: { view: RoomView; me: OwnNationV
           Talk to the other players, then {link('trade', 'propose a trade')}. When both sides accept it locks, and it is delivered when this phase ends.{' '}
           {rules.autoShipping ? 'Shipping is picked for you: the sender carries first, then the receiver.' : 'Goods need a carrier.'}
         </>,
-        <>Optional: {link('harbors', 'request harbor rights')}. They start next round and earn points every round they are active.</>,
+        <>Optional: {link('harbors', 'request harbor rights')}. {harborWindow(p.round)}</>,
         "Press I'm ready when you are done. The phase ends when every player is ready, or anyone can close it once the clock reaches 0:00.",
       ];
       break;
@@ -221,6 +264,13 @@ export function FlowWhatNow({ view, me, goTo }: { view: RoomView; me: OwnNationV
   );
 }
 
+const INCOME_TITLE: Record<NonNullable<OwnNationView['outlook']>['projectedIncome']['basis'], string> = {
+  estimate: "This round's income, estimated (if every factory you can supply runs)",
+  saved: "This round's income with your saved orders",
+  default: "This round's income with the default orders (nothing saved yet)",
+  actual: "This round's income",
+};
+
 const PART_LABEL: [Exclude<keyof NonNullable<NonNullable<OwnNationView['outlook']>['provisional']>, 'round' | 'total'>, string, number][] = [
   ['utilization', 'Economy in use', S.scoring.utilizedCap],
   ['income', 'Net income', S.scoring.incomeCap],
@@ -269,15 +319,16 @@ export function OutlookPanel({ me, round, over = false }: { me: OwnNationView; r
           </p>
         ) : pv ? (
           <p className="muted small">
+            Economy in use, income and harbors are averaged over rounds {ra} and {rb}; savings and army count what you hold at the end.{' '}
             {pv.round < ra
-              ? `The final score averages rounds ${ra} and ${rb}; earlier rounds only show where you stand.`
-              : `The final score averages rounds ${ra} and ${rb}, so this round counts half. Anything that starts in round ${rb} (a new harbor right, a new build) counts half too.`}
+              ? `Round ${pv.round} itself scores nothing: this shows where you stand.`
+              : `Round ${pv.round} is half of the averaged parts, and round ${rb} is the other half, so anything that starts in round ${rb} (a harbor right, a build) adds half its value.`}
           </p>
         ) : null}
       </div>
       {o.projectedIncome.lines.length > 0 && (
         <>
-          <h4>This round's income, if nothing changes</h4>
+          <h4>{INCOME_TITLE[o.projectedIncome.basis]}</h4>
           <ul className="facts">
             {o.projectedIncome.lines.map((l) => (
               <li key={l.label}>

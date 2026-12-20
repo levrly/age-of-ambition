@@ -85,6 +85,7 @@ interface SavedRoom {
   seats: Seat[];
   paused: boolean;
   clock: Clock;
+  clockHeldByPause?: boolean;
   commands: FixtureCommand[];
   requestIds: [string, RoomResult<{ commandId: string; code?: string; message?: string; accepted: boolean }>][];
   counter: number;
@@ -131,6 +132,8 @@ export class Room {
   joinUrls: string[] = [];
   seats: Seat[];
   paused = false;
+  /** The clock was running when the facilitator paused, so resuming starts it again. */
+  private clockHeldByPause = false;
   clock: Clock = { endsAt: null, remaining: SUGGESTED_SECONDS.BRIEFING, running: false };
   commands: FixtureCommand[] = [];
   rev = 1;
@@ -267,6 +270,8 @@ export class Room {
     const key = `${viewer}:${req.requestId}`;
     const seen = this.requestResults.get(key);
     if (seen) return seen; // idempotent retry: never applied twice
+    // Every command names the round and phase it was meant for, so a stale tab can't act on a later phase.
+    if (!Number.isInteger(req.expectedRound) || typeof req.expectedPhase !== 'string') return err(400, 'BAD_COMMAND', 'expectedRound and expectedPhase are required');
     if (req.type === 'ADVANCE_PHASE' && viewer !== 'FACILITATOR') return err(403, 'NOT_FACILITATOR', 'Only the facilitator advances phases');
     if (this.paused && viewer !== 'FACILITATOR') return err(423, 'ROOM_PAUSED', 'The facilitator has paused the game');
 
@@ -355,7 +360,7 @@ export class Room {
       return { ok: true, commandId: 'stage', accepted: true };
     }
     if ((req.type === 'SUBMIT_MILITARY_ORDERS' || req.type === 'SUBMIT_INVESTMENT_ORDERS') && viewer !== 'FACILITATOR' && this.game.phase === 'DOMESTIC') {
-      if (req.expectedRound !== this.game.round) return { ok: true, commandId: '-', accepted: false, code: 'STALE_COMMAND', message: 'The round has moved on' };
+      if (req.expectedRound !== this.game.round || req.expectedPhase !== this.game.phase) return { ok: true, commandId: '-', accepted: false, code: 'STALE_COMMAND', message: 'The phase has already moved on' };
       const check = this.checkQueued(viewer, req.type, req.payload);
       if (!check.ok) return { ok: true, commandId: '-', accepted: false, code: check.code, message: check.message };
       const q = (this.flow!.queued[viewer] ??= { military: null, investment: null });
@@ -423,6 +428,7 @@ export class Room {
 
   private startStageClock() {
     const secs = STAGE_SECONDS[stageOf(this.game.phase, this.game.round)];
+    this.clockHeldByPause = secs > 0 && this.paused; // a phase closed during a pause starts its clock on resume
     this.clock = secs > 0 && !this.paused ? { running: true, endsAt: this.now() + secs * 1000, remaining: secs } : { running: false, endsAt: null, remaining: secs };
   }
 
@@ -468,6 +474,7 @@ export class Room {
     if (this.paused) return err(423, 'ROOM_PAUSED', 'The facilitator has paused the game');
     if (round !== this.game.round || phase !== this.game.phase) return err(409, 'STALE_COMMAND', 'The phase has already moved on');
     if (this.game.phase === 'FINAL') return err(409, 'GAME_OVER', 'The campaign has ended');
+    if (stageOf(this.game.phase, this.game.round) === 'LOBBY') return err(409, 'NOT_STARTED', 'The facilitator starts the game');
     const f = this.flow;
     f.ready = f.ready.filter((n) => n !== viewer);
     if (ready) f.ready.push(viewer);
@@ -531,8 +538,17 @@ export class Room {
 
   setPaused(token: string | undefined | null, paused: boolean): RoomResult {
     if (!this.requireFacilitator(token)) return err(403, 'NOT_FACILITATOR', 'Facilitator only');
+    if (paused && !this.paused) {
+      this.clockHeldByPause = this.clock.running;
+      if (this.clock.running) this.stopClock();
+    }
+    const resuming = !paused && this.paused;
     this.paused = paused;
-    if (paused && this.clock.running) this.stopClock();
+    if (resuming) {
+      if (this.clockHeldByPause && this.clock.remaining > 0) this.clock = { running: true, endsAt: this.now() + this.clock.remaining * 1000, remaining: this.clock.remaining };
+      this.clockHeldByPause = false;
+      this.runBots(); // computer players wait while the game is paused
+    }
     this.touch();
     return { ok: true };
   }
@@ -591,8 +607,10 @@ export class Room {
     this.clock = { running: false, endsAt: null, remaining: left };
   }
 
+  /** Back to the full length of the current phase: the player-facing phase in v0.2 rooms, the engine phase in v0.1. */
   private resetClock() {
-    this.clock = { running: false, endsAt: null, remaining: SUGGESTED_SECONDS[this.game.phase] };
+    const secs = this.flow ? STAGE_SECONDS[stageOf(this.game.phase, this.game.round)] : SUGGESTED_SECONDS[this.game.phase];
+    this.clock = { running: false, endsAt: null, remaining: secs };
   }
 
   // ---------------- persistence ----------------
@@ -611,6 +629,7 @@ export class Room {
       seats: this.seats,
       paused: this.paused,
       clock: this.clock,
+      clockHeldByPause: this.clockHeldByPause,
       commands: this.commands,
       requestIds: [...this.requestResults.entries()],
       counter: this.counter,
@@ -635,6 +654,7 @@ export class Room {
     this.seats = data.seats;
     this.paused = data.paused;
     this.clock = data.clock;
+    this.clockHeldByPause = data.clockHeldByPause ?? false;
     this.commands = data.commands;
     this.counter = data.counter;
     for (const [k, v] of data.requestIds) this.requestResults.set(k, v);
