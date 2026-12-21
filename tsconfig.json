@@ -23,6 +23,7 @@
   "exclude": [
     "src/client",
     "tests/client/board.test.ts",
-    "tests/client/atlas.test.ts"
+    "tests/client/atlas.test.ts",
+    "tests/client/newspaper.test.ts"
   ]
 }

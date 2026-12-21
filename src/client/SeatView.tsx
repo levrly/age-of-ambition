@@ -16,6 +16,7 @@ import { FirstMovesPanel, FlagMoment, RewindControl } from './Solo.js';
 import { BoardMap } from './BoardMap.js';
 import { Atlas } from './Atlas.js';
 import { AnalystPanel } from './Analyst.js';
+import { Newspaper } from './Newspaper.js';
 import {
   ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
   RES_GLYPH, RES_LABEL, SHORT, Stepper, STOCK_KEYS, StockLine, TIER_LABEL,
@@ -63,6 +64,15 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
   // Full-screen game: which floating window is open on the left, and whether the map's selection card shows.
   const [win, setWin] = useState<Win | null>('guide');
   const [mapCard, setMapCard] = useState(false);
+  // The round newspaper opens by itself once at the start of each round (the Negotiate stage).
+  const [paperOpen, setPaperOpen] = useState(false);
+  useEffect(() => {
+    if (p.phase !== 'DIPLOMACY') return;
+    const key = `meridian.paper.${session.token}`;
+    if (Number(localStorage.getItem(key) ?? 0) >= p.round) return;
+    localStorage.setItem(key, String(p.round));
+    setPaperOpen(true);
+  }, [p.round, p.phase, session.token]);
   useEffect(() => setWin((w) => (w === null || w === 'guide' ? 'guide' : w)), [p.phase, p.round]);
   // A click on a nation on the board opens the trade form with that nation chosen.
   const [tradeWith, setTradeWith] = useState<{ n: NationId; at: number } | null>(null);
@@ -163,6 +173,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
             )}
           </div>
         </header>
+        {paperOpen && <Newspaper p={p} onClose={() => setPaperOpen(false)} />}
         {(view.paused || offline) && <div className={`banner toast ${offline ? 'err' : 'warn'}`}>{offline ? 'Connection lost. Retrying…' : 'The facilitator has paused the game. Actions are on hold.'}</div>}
         <nav className="dock" aria-label="Panels">
           {dock
@@ -201,7 +212,14 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
             )}
             {win === 'position' && <OutlookPanel me={me} round={p.round} over={p.phase === 'FINAL'} />}
             {win === 'analyst' && <AnalystPanel p={p} resultsStage={flow.stage === 'RESULTS'} />}
-            {win === 'news' && <News p={p} />}
+            {win === 'news' && (
+              <>
+                <button className="btn small" onClick={() => setPaperOpen(true)}>
+                  📰 Read this round's paper
+                </button>
+                <News p={p} />
+              </>
+            )}
             {win === 'nation' && <NationTab p={p} me={me} />}
             {win === 'trade' && <TradeTab p={p} me={me} send={send} seated={seated} bots={bots} preset={tradeWith} />}
             {win === 'harbors' && <HarborsTab p={p} me={me} send={send} />}
