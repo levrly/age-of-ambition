@@ -1,5 +1,5 @@
 /** Shared presentation pieces: nation colours, stock chips, steppers, the phase track and the clock. */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Phase, Stock } from '../engine/types.js';
 import type { Clock } from '../server/protocol.js';
 import { type HarborId, type NationId } from '../scenario/meridian-strait.v0_1.js';
@@ -159,4 +159,40 @@ export function ActionButton({ onClick, children, kind = 'primary', disabled, ti
 
 export function addStock(a: Partial<Stock>, b: Partial<Stock>): Stock {
   return { capital: (a.capital ?? 0) + (b.capital ?? 0), grain: (a.grain ?? 0) + (b.grain ?? 0), iron: (a.iron ?? 0) + (b.iron ?? 0), fuel: (a.fuel ?? 0) + (b.fuel ?? 0) };
+}
+
+// ---- Version badge (bottom-left corner of every screen) ----
+
+let shownRules: string | null = null;
+const rulesListeners = new Set<() => void>();
+/** Game views call this so the badge names the ruleset of the game on screen (null when none is). */
+export function useShownRules(version: string | null): void {
+  useEffect(() => {
+    shownRules = version;
+    rulesListeners.forEach((f) => f());
+    return () => {
+      shownRules = null;
+      rulesListeners.forEach((f) => f());
+    };
+  }, [version]);
+}
+
+export function VersionBadge() {
+  const rules = useSyncExternalStore(
+    (f) => (rulesListeners.add(f), () => rulesListeners.delete(f)),
+    () => shownRules,
+  );
+  const b = __BUILD__;
+  const built = new Date(b.time);
+  const when = built.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const rulesShort = rules ? rules.replace(/^meridian-strait\//, 'v') : null;
+  return (
+    <div className="version-badge" title={`Build ${b.version} · commit ${b.commit || 'unknown'}${b.dirty ? ' (with uncommitted changes)' : ''} · built ${built.toLocaleString()}${rules ? ` · this game's rules: ${rules}` : ''}`}>
+      {rulesShort && <span>Rules {rulesShort}</span>}
+      <span>
+        Build {b.version}
+        {b.commit && ` · ${b.commit}${b.dirty ? '+' : ''}`} · {when}
+      </span>
+    </div>
+  );
 }

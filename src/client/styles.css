@@ -2286,7 +2286,7 @@ input {
 }
 .atlas.fullscreen .atlas-crumbs {
   top: auto;
-  bottom: 12px;
+  bottom: 30px; /* clears the version badge in the corner */
   left: 80px;
   transform: none;
 }
@@ -2745,3 +2745,22 @@ input {
 .who-has-what tr.me td {
   font-weight: 600;
 }
+
+/* Version badge: bottom-left corner of every screen */
+.version-badge {
+  position: fixed;
+  left: 8px;
+  bottom: 4px;
+  z-index: 50;
+  display: flex;
+  gap: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.75);
+  color: #555;
+  font-size: 11px;
+  line-height: 1.6;
+  pointer-events: auto;
+  user-select: text;
+}
+.version-badge span + span::before { content: '|'; margin-right: 8px; opacity: 0.4; }

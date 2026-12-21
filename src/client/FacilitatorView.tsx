@@ -8,7 +8,7 @@ import { Board } from './Board.js';
 import { STAGE_LABEL, StageTrack } from './Flow.js';
 import { FacilitatorWhatNow, HowToPlayButton } from './Guide.js';
 import { FinalTab, News } from './SeatView.js';
-import { ActionButton, ClockFace, harborName, HARBORS, NationChip, NATIONS, Notice, Panel, PHASE_LABEL, PhaseTrack, SHORT, StockLine } from './ui.js';
+import { ActionButton, ClockFace, useShownRules, harborName, HARBORS, NationChip, NATIONS, Notice, Panel, PHASE_LABEL, PhaseTrack, SHORT, StockLine } from './ui.js';
 
 type Send = (type: 'ADVANCE_PHASE', payload?: unknown) => Promise<CommandOutcome>;
 
@@ -29,6 +29,7 @@ function missing(game: Game, kind: 'domestic' | 'military' | 'investment', submi
 export function FacilitatorView({ session, view, send, serverNow, offline, onLeave }: { session: Extract<Session, { kind: 'facilitator' }>; view: RoomView; send: Send; serverNow: () => number; offline: boolean; onLeave: () => void }) {
   const p = view.projection;
   setScenario(p.scenarioVersion); // the numbers below follow this game's ruleset
+  useShownRules(p.scenarioVersion);
   const g = p.facilitator!.game;
   const sub = p.facilitator!.submissions;
   const admin = view.admin!;

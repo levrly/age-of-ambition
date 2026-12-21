@@ -21,7 +21,7 @@ import { Newspaper } from './Newspaper.js';
 import { Receipt, signed, useConfirmedChanges } from './Delivery.js';
 import {
   ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
-  RES_GLYPH, RES_LABEL, SHORT, Stepper, STOCK_KEYS, StockLine, TIER_LABEL,
+  RES_GLYPH, RES_LABEL, SHORT, Stepper, STOCK_KEYS, StockLine, TIER_LABEL, useShownRules,
 } from './ui.js';
 
 type Send = (type: Parameters<ReturnType<typeof import('./api.js').useRoom>['send']>[0], payload?: unknown) => Promise<CommandOutcome>;
@@ -52,6 +52,7 @@ type Win = 'guide' | 'position' | 'analyst' | 'news' | 'nation' | 'trade' | 'har
 export function SeatView({ session, view, send, serverNow, offline, onLeave }: { session: Extract<Session, { kind: 'seat' }>; view: RoomView; send: Send; serverNow: () => number; offline: boolean; onLeave: () => void }) {
   const p = view.projection;
   setScenario(p.scenarioVersion); // the numbers below follow this game's ruleset
+  useShownRules(p.scenarioVersion);
   const me = p.me!;
   const flow = view.flow;
   const solo = !!flow?.solo;
