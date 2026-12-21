@@ -646,7 +646,7 @@ const feeLine = (t: Trade): string => {
   return to.length ? ` → ${to.map((x) => `${SHORT[x.from]} pays ${SHORT[x.to]} ${x.amount}`).join(', ')}.` : ` → the payer carries it, so nobody is paid.`;
 };
 
-function TradeCard({ t, me, send, live, spare }: { t: Trade; me: NationId; send: Send; live: boolean; spare?: { available: Stock; held: Stock; ship: number } }) {
+function TradeCard({ t, me, send, live, spare, onCounter }: { t: Trade; me: NationId; send: Send; live: boolean; spare?: { available: Stock; held: Stock; ship: number }; onCounter?: (t: Trade) => void }) {
   const { msg, show } = useOutcome();
   const [a, b] = t.parties;
   const approved = t.approvals.includes(me);
@@ -713,6 +713,11 @@ function TradeCard({ t, me, send, live, spare }: { t: Trade; me: NationId; send:
           {t.status === 'PROPOSED' && !approved && (
             <>
               <ActionButton onClick={async () => show(await send('ACCEPT_TRADE', { tradeId: t.id }), 'Accepted')}>{t.carrier === me && !t.parties.includes(me) ? 'Agree to carry' : 'Accept'}</ActionButton>
+              {onCounter && t.parties.includes(me) && (
+                <ActionButton kind="ghost" onClick={() => onCounter(t)}>
+                  Counter
+                </ActionButton>
+              )}
               <ActionButton kind="ghost" onClick={async () => show(await send('DECLINE_TRADE', { tradeId: t.id }), 'Declined')}>
                 Decline
               </ActionButton>
@@ -1102,6 +1107,22 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
   const [feePayer, setFeePayer] = useState<FeePayer>(me.id);
   const canSplit = rulesFor(p.scenarioVersion).feeSplit;
   const { msg, show, clear } = useOutcome();
+  // A counter-offer starts from the trade you were sent, seen from your side; sending it declines the original.
+  const [countering, setCountering] = useState<Trade | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  const counter = (t: Trade) => {
+    const other = t.parties[0] === me.id ? t.parties[1] : t.parties[0];
+    const r = rulesFor(p.scenarioVersion).carrierFee;
+    setCp(other);
+    setGive({ ...ZERO, ...t.outbound[me.id] });
+    setReceive({ ...ZERO, ...t.outbound[other] });
+    setCarrier(t.carrier ?? '');
+    setFee(r !== null ? Math.max(0, t.fee - r * t.units) : t.fee);
+    setFeePayer(t.feePayer ?? me.id);
+    setCountering(t);
+    clear();
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  };
   const units = give.grain + give.iron + give.fuel + receive.grain + receive.iron + receive.fuel;
   // v0.3: every shipment of goods pays the standard rate per unit; the stepper adds a surcharge on top.
   const rate = rulesFor(p.scenarioVersion).carrierFee;
@@ -1134,7 +1155,7 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
       {waitingMe.length > 0 && (
         <Panel title={`Waiting for you (${waitingMe.length})`} className="attention">
           {waitingMe.map((t) => (
-            <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} spare={{ available: me.available, held: me.inventory, ship: me.shipping.available }} />
+            <TradeCard key={t.id} t={t} me={me.id} send={send} live={live} spare={{ available: me.available, held: me.inventory, ship: me.shipping.available }} onCounter={counter} />
           ))}
         </Panel>
       )}
@@ -1142,7 +1163,16 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
       {rulesFor(p.scenarioVersion).openMarket && <OpenMarket p={p} me={me} send={send} live={live} />}
       {rulesFor(p.scenarioVersion).seaRaids && <EscortPanel p={p} me={me} send={send} live={live} />}
       {live && (
-        <Panel title="Propose a trade">
+        <div ref={formRef}>
+        <Panel title={countering ? `Counter-offer to ${SHORT[countering.proposer]}` : 'Propose a trade'} className={countering ? 'attention' : undefined}>
+          {countering && (
+            <Notice kind="info">
+              Their terms are filled in. Change what you like and send it: their original offer is declined and yours goes to them.{' '}
+              <button type="button" className="link-btn" onClick={() => setCountering(null)}>
+                Cancel counter
+              </button>
+            </Notice>
+          )}
           <div className="form-row">
             <label>
               With
@@ -1204,18 +1234,22 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
             onClick={async () => {
               clear();
               const r = await send('PROPOSE_TRADE', { counterparty: cp, give, receive, carrier: carrier || null, fee, feePayer: fee > 0 ? feePayer : null });
-              show(r, 'Proposal sent');
+              // Decline the original only once the counter is in, so a refused counter leaves their offer standing.
+              if (r.accepted && countering && countering.status === 'PROPOSED') await send('DECLINE_TRADE', { tradeId: countering.id });
+              show(r, countering ? 'Counter-offer sent; their original offer is declined' : 'Proposal sent');
               if (r.accepted) {
+                setCountering(null);
                 setGive(ZERO);
                 setReceive(ZERO);
                 setFee(0);
               }
             }}
           >
-            Propose trade
+            {countering ? 'Send counter-offer' : 'Propose trade'}
           </ActionButton>
           {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
         </Panel>
+        </div>
       )}
       {locked.length > 0 && (
         <Panel title="Agreed: delivered when this phase ends">
