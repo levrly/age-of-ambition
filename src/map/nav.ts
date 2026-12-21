@@ -5,7 +5,11 @@
 import type { HarborId } from '../scenario/meridian-strait.v0_1.js';
 import { REGION, SITES, WORLD_RECT, type Rect } from './world.js';
 
-export type Crumb = { level: 'world'; label: string } | { level: 'region'; label: string } | { level: 'site'; id: HarborId; label: string };
+export type Crumb =
+  | { level: 'world'; label: string }
+  | { level: 'region'; label: string }
+  | { level: 'province'; id: string; label: string; bounds: Rect }
+  | { level: 'site'; id: HarborId; label: string };
 
 export type Selection = { kind: 'country'; id: string } | { kind: 'province'; id: string } | { kind: 'site'; id: HarborId } | { kind: 'region' } | null;
 
@@ -20,7 +24,7 @@ const WORLD: Crumb = { level: 'world', label: 'World' };
 const REGION_CRUMB: Crumb = { level: 'region', label: REGION.name };
 
 export function boundsOf(c: Crumb): Rect {
-  return c.level === 'world' ? WORLD_RECT : c.level === 'region' ? REGION.bounds : SITES[c.id].bounds;
+  return c.level === 'world' ? WORLD_RECT : c.level === 'region' ? REGION.bounds : c.level === 'province' ? c.bounds : SITES[c.id].bounds;
 }
 
 export function initialNav(startAt: 'world' | 'region' = 'region'): NavState {
@@ -31,6 +35,27 @@ export function initialNav(startAt: 'world' | 'region' = 'region'): NavState {
 export function zoomToRegion(s: NavState): NavState {
   const path = [WORLD, REGION_CRUMB];
   return { ...s, path, camera: REGION.bounds };
+}
+
+/** Zoom to one province of the region; it becomes the selection. `bounds` frames it (see provinceView). */
+export function zoomToProvince(s: NavState, id: string, label: string, bounds: Rect): NavState {
+  const path: Crumb[] = [WORLD, REGION_CRUMB, { level: 'province', id, label, bounds }];
+  return { ...s, path, selected: { kind: 'province', id }, camera: bounds };
+}
+
+/** A camera on a province: its outline with room around it, at the region's shape, never so close that it becomes a harbor close-up. */
+export function provinceView(polygon: [number, number][]): Rect {
+  const xs = polygon.map((p) => p[0]);
+  const ys = polygon.map((p) => p[1]);
+  const bx = Math.min(...xs);
+  const by = Math.min(...ys);
+  const bw = Math.max(...xs) - bx;
+  const bh = Math.max(...ys) - by;
+  const aspect = REGION.bounds.h / REGION.bounds.w;
+  let w = Math.max(bw * 1.6, 480);
+  if (w * aspect < bh * 1.6) w = (bh * 1.6) / aspect;
+  const h = w * aspect;
+  return { x: bx + bw / 2 - w / 2, y: by + bh / 2 - h / 2, w, h };
 }
 
 /** Open a harbor close up; the harbor becomes the selection. */

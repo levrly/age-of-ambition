@@ -10,7 +10,8 @@ import { attackCheck } from '../engine/analyst.js';
 import type { OwnNationView, Projection } from '../engine/projection.js';
 import type { MilitaryOrders, NationId, Stock } from '../engine/types.js';
 import { pathOf, terrainMarks, worldGeometry } from '../map/geometry.js';
-import { detailFor, goToCrumb, goUp, initialNav, moveCamera, openSite, select, zoomToRegion, type NavState, type Selection } from '../map/nav.js';
+import { detailFor, goToCrumb, goUp, initialNav, moveCamera, openSite, provinceView, select, zoomToProvince, zoomToRegion, type NavState, type Selection } from '../map/nav.js';
+import { S } from '../scenario/active.js';
 import { CONTINENTS, COUNTRIES, REGION, SEAS, SITES, WORLD_H, WORLD_W, type Country, type Rect } from '../map/world.js';
 import type { HarborId } from '../scenario/meridian-strait.v0_1.js';
 import { Harbor, HarborCard, NationCard, Token } from './BoardMap.js';
@@ -280,7 +281,12 @@ export function Atlas({
                     if (drag.current?.moved) return;
                     const site = siteOf(c);
                     if (site) return openHarbor(site);
-                    choose(detail === 'world' ? { kind: 'country', id: c.id } : { kind: 'province', id: pv.id });
+                    if (detail === 'world') return choose({ kind: 'country', id: c.id });
+                    // In the region a click zooms into the province; a second click on it just keeps it selected.
+                    const last = nav.path.at(-1);
+                    if (last?.level === 'province' && last.id === pv.id) return choose({ kind: 'province', id: pv.id });
+                    setNav((s) => zoomToProvince(s, pv.id, c.provinces > 1 ? pv.name : c.name, provinceView(pv.polygon)));
+                    onPanel?.(true);
                   }}
                 >
                   <title>{c.id === pv.country && c.provinces > 1 ? `${pv.name} (${c.name})` : c.name}</title>
@@ -352,7 +358,7 @@ export function Atlas({
                     {geo.provinces
                       .filter((pv) => pv.country === n)
                       .map((pv) => (
-                        <text key={pv.id} x={pv.seed[0]} y={pv.seed[1]} fontSize={10 * u} textAnchor="middle" className="atlas-province">
+                        <text key={pv.id} x={pv.seed[0]} y={pv.seed[1]} fontSize={(cam.w < 1100 ? 15 : 10) * u} textAnchor="middle" className="atlas-province">
                           {pv.name}
                         </text>
                       ))}
@@ -369,7 +375,7 @@ export function Atlas({
                 );
               })}
             {detail === 'site' && HARBORS.map((h) => <SiteDetail key={`d-${h}`} h={h} coast={geo.coasts[SITES[h].island]!} />)}
-            {detail === 'region' && me && <OwnAssets me={me} u={u} />}
+            {detail !== 'world' && <NationAssets me={me} u={u} close={cam.w < 1100} />}
             {detail !== 'world' && <TradeRoutes p={p} me={me} u={u} />}
             {detail !== 'world' && <Battles p={p} u={u} />}
             {detail !== 'world' && me && <ArmyPlans p={p} me={me} u={u} queued={queuedMilitary} />}
@@ -489,23 +495,76 @@ function TradeRoutes({ p, me, u }: { p: Projection; me: OwnNationView | null; u:
 
 const ASSET_ICON = { farm: grainUrl, mine: ironUrl, well: fuelUrl, factory: factoryUrl } as const;
 
-/** Your own farms, mines, wells and factories, live from your nation, spread over your provinces. */
-function OwnAssets({ me, u }: { me: OwnNationView; u: number }) {
+type AssetKind = 'farm' | 'mine' | 'well' | 'factory';
+const ASSET_LABEL: Record<AssetKind, string> = { farm: 'Farm', mine: 'Iron mine', well: 'Oil well', factory: 'Factory' };
+
+/**
+ * Where each nation's farms, mines, wells and factories stand: factories in the capital's province, the rest spread
+ * over the other provinces. Your own are live; a rival's are the public starting table (their new builds are private).
+ */
+export function assetPlacements(me: Pick<OwnNationView, 'id' | 'assets'> | null): { nation: NationId; province: string; kind: AssetKind; count: number; live: boolean }[] {
   const geo = worldGeometry();
-  const provs = geo.provinces.filter((pv) => pv.country === me.id);
-  const icons = (['farm', 'mine', 'well', 'factory'] as const).flatMap((k) => Array.from({ length: me.assets[k] }, () => k));
+  const out: { nation: NationId; province: string; kind: AssetKind; count: number; live: boolean }[] = [];
+  for (const n of NATIONS) {
+    const c = COUNTRY[n]!;
+    const provs = geo.provinces.filter((pv) => pv.country === n);
+    if (!provs.length) continue;
+    const dist = (pv: (typeof provs)[number]) => Math.hypot(pv.seed[0] - c.center[0], pv.seed[1] - c.center[1]);
+    const capital = [...provs].sort((a, b) => dist(a) - dist(b))[0]!;
+    const others = provs.filter((pv) => pv !== capital);
+    const live = me?.id === n;
+    const start = S.nations[n];
+    const counts: Record<AssetKind, number> = live ? { farm: me!.assets.farm, mine: me!.assets.mine, well: me!.assets.well, factory: me!.assets.factory } : { farm: start.farms, mine: start.mines, well: start.wells, factory: start.factories };
+    const tally = new Map<string, number>();
+    let next = 0;
+    for (const kind of ['factory', 'mine', 'well', 'farm'] as const) {
+      for (let i = 0; i < counts[kind]; i++) {
+        const pv = kind === 'factory' || !others.length ? capital : others[next++ % others.length]!;
+        const key = `${pv.id}|${kind}`;
+        tally.set(key, (tally.get(key) ?? 0) + 1);
+      }
+    }
+    for (const [key, count] of tally) {
+      const [province, kind] = key.split('|') as [string, AssetKind];
+      out.push({ nation: n, province, kind, count, live });
+    }
+  }
+  return out;
+}
+
+/** Badges for every nation's buildings, sized for the screen; named underneath once you zoom in. */
+function NationAssets({ me, u, close }: { me: OwnNationView | null; u: number; close: boolean }) {
+  const geo = worldGeometry();
+  const placed = assetPlacements(me);
+  const perProvince = new Map<string, number>();
   return (
     <g pointerEvents="none" className="atlas-assets">
-      {icons.map((k, i) => {
-        const pv = provs[i % provs.length]!;
-        const slot = Math.floor(i / provs.length);
-        const x = pv.seed[0] + (slot - 0.5) * 22 * u;
-        const y = pv.seed[1] + 12 * u;
+      {placed.map((a) => {
+        const pv = geo.byId[a.province]!;
+        const slot = perProvince.get(a.province) ?? 0;
+        perProvince.set(a.province, slot + 1);
+        const inProv = placed.filter((x) => x.province === a.province).length;
+        const x = pv.seed[0] + (slot - (inProv - 1) / 2) * (close ? 90 : 36) * u;
+        const y = pv.seed[1] + (close ? 34 : 22) * u;
+        const label = `${ASSET_LABEL[a.kind]}${a.count > 1 ? ` ×${a.count}` : ''}`;
         return (
-          <g key={i} transform={`translate(${x} ${y}) scale(${u})`}>
-            <circle r="10" fill="#fbf6ea" stroke="var(--ink)" strokeWidth="1.2" />
-            <image href={ASSET_ICON[k]} x="-7" y="-7" width="14" height="14" />
-            <title>{k}</title>
+          <g key={`${a.province}-${a.kind}`} transform={`translate(${x} ${y}) scale(${u * (close ? 1.5 : 1)})`} opacity={a.live ? 1 : 0.85} className={`asset asset-${a.kind}`}>
+            <circle r="16" fill="#fbf6ea" stroke={COLOR[a.nation]} strokeWidth="3" strokeDasharray={a.live ? undefined : '4 3'} />
+            <image href={ASSET_ICON[a.kind]} x="-11" y="-11" width="22" height="22" />
+            {a.count > 1 && (
+              <g transform="translate(12 -12)">
+                <circle r="8" fill="var(--ink)" />
+                <text y="3.5" textAnchor="middle" fontSize="10" fill="#fff" fontWeight="700">
+                  {a.count}
+                </text>
+              </g>
+            )}
+            {close && (
+              <text y="30" textAnchor="middle" fontSize="11" className="asset-label">
+                {label}
+              </text>
+            )}
+            <title>{a.live ? label : `${label} (known at the start; rivals' new builds are private)`}</title>
           </g>
         );
       })}

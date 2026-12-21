@@ -2704,3 +2704,11 @@ input {
     bottom: 76px;
   }
 }
+.asset-label {
+  font-family: Poppins, system-ui, sans-serif;
+  font-weight: 600;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: #fbf6ea;
+  stroke-width: 3px;
+}
