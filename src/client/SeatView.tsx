@@ -1406,7 +1406,8 @@ function OrdersTab({ p, me, send, embedded }: { p: Projection; me: OwnNationView
   const [assign, setAssign] = useState<Record<string, GroupAssignment>>(() => subM?.assignments ?? {});
   // v0.5: raid passing ships from a harbor you hold.
   const [raid, setRaid] = useState<MilitaryOrders['raid']>(() => subM?.raid ?? null);
-  const raidFrom = rulesFor(p.scenarioVersion).seaRaids && p.round < S.rounds ? HARBORS.filter((h) => p.harbors[h].control === me.id && me.groups.some((g) => g.location === h)) : [];
+  const seaRaids = rulesFor(p.scenarioVersion).seaRaids;
+  const raidFrom = seaRaids && p.round < S.rounds ? HARBORS.filter((h) => p.harbors[h].control === me.id && me.groups.some((g) => g.location === h)) : [];
   const [builds, setBuilds] = useState<Partial<Record<BuildKind, number>>>(subI?.builds ?? {});
   const [restore, setRestore] = useState<HarborId[]>(subI?.restorations ?? []);
   const mil = useOutcome();
@@ -1485,6 +1486,17 @@ function OrdersTab({ p, me, send, embedded }: { p: Projection; me: OwnNationView
           </tbody>
         </table>
         {activeGroups.length === 0 && <p className="muted">No active groups this round.</p>}
+        {!seaRaids && <p className="muted small">Raids at sea come with the v0.5 rules. This game started on older rules: start a new game to use them.</p>}
+        {seaRaids && raidFrom.length === 0 && (
+          <div className="raid-order">
+            <strong>Raid ships</strong>
+            <p className="muted small">
+              {p.round >= S.rounds
+                ? 'No raids in the last round: a raid strikes the next round.'
+                : 'To raid, first capture Maravia or Estoria (attack it with a group above) and keep at least one group there. Next round you can raid a rival\'s shipping from it.'}
+            </p>
+          </div>
+        )}
         {raidFrom.length > 0 && (
           <div className="raid-order">
             <label>
