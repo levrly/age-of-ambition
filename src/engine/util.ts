@@ -119,18 +119,39 @@ export function privateTo(...to: NationId[]): Visibility {
  * first carrier, the sender, takes any remainder). A share carried by the payer itself stays with the payer.
  * An automatic-shipping trade that has not locked yet has no carriers, so nothing is listed.
  */
-export function feeTransfers(t: Pick<Trade, 'fee' | 'feePayer' | 'carrier' | 'carriage' | 'units'>): { to: NationId; amount: number }[] {
+type FeeFields = Pick<Trade, 'fee' | 'feePayer' | 'carrier' | 'carriage' | 'units' | 'parties'>;
+
+/** Each payer's part of the fee: all of it for one payer; half each for SPLIT, the proposer (first party) paying an odd 1. */
+export function feePortions(t: Pick<Trade, 'fee' | 'feePayer' | 'parties'>): { from: NationId; amount: number }[] {
   if (!t.fee || !t.feePayer) return [];
-  const shares = t.carrier ? [{ nation: t.carrier, units: t.units }] : (t.carriage ?? []);
-  if (!shares.length) return [];
-  const amounts = shares.map((c, i) => (i === 0 ? 0 : Math.floor((t.fee * c.units) / t.units)));
-  amounts[0] = t.fee - amounts.reduce((a, b) => a + b, 0);
-  return shares.map((c, i) => ({ to: c.nation, amount: amounts[i]! })).filter((x) => x.to !== t.feePayer && x.amount > 0);
+  if (t.feePayer !== 'SPLIT') return [{ from: t.feePayer, amount: t.fee }];
+  const half = Math.floor(t.fee / 2);
+  return [
+    { from: t.parties[0], amount: t.fee - half },
+    { from: t.parties[1], amount: half },
+  ];
 }
 
-/** Capital the payer hands to carriers: the fee, less any share it carries itself (the whole fee until carriers are known). */
-export function feePaid(t: Pick<Trade, 'fee' | 'feePayer' | 'carrier' | 'carriage' | 'units'>): number {
-  if (!t.fee || !t.feePayer) return 0;
-  if (!t.carrier && !t.carriage) return t.fee;
-  return feeTransfers(t).reduce((a, x) => a + x.amount, 0);
+/**
+ * Who pays which carrier how much. Each payer's part is shared among the carriers by units carried, the first
+ * carrier (the sender) taking any remainder. A share a payer carries itself stays with it, so nothing is paid.
+ */
+export function feeTransfers(t: FeeFields): { from: NationId; to: NationId; amount: number }[] {
+  const shares = t.carrier ? [{ nation: t.carrier, units: t.units }] : (t.carriage ?? []);
+  if (!shares.length) return [];
+  const out: { from: NationId; to: NationId; amount: number }[] = [];
+  for (const p of feePortions(t)) {
+    const amounts = shares.map((c, i) => (i === 0 ? 0 : Math.floor((p.amount * c.units) / t.units)));
+    amounts[0] = p.amount - amounts.reduce((a, b) => a + b, 0);
+    shares.forEach((c, i) => c.nation !== p.from && amounts[i]! > 0 && out.push({ from: p.from, to: c.nation, amount: amounts[i]! }));
+  }
+  return out;
+}
+
+/** Capital `n` hands to carriers: its part of the fee, less any share it carries itself (its whole part until carriers are known). */
+export function feePaid(t: FeeFields, n: NationId): number {
+  if (!t.carrier && !t.carriage) return feePortions(t).filter((p) => p.from === n).reduce((a, p) => a + p.amount, 0);
+  return feeTransfers(t)
+    .filter((x) => x.from === n)
+    .reduce((a, x) => a + x.amount, 0);
 }

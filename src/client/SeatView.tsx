@@ -1,7 +1,7 @@
 /** A player's private seat: own nation panel and phase actions. Shows only what the server sent this seat. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DomesticPreview, OwnNationView, Projection } from '../engine/projection.js';
-import type { BuildKind, DomesticOrders, GameEvent, GroupAssignment, HarborId, NationId, PaymentToken, Stock, Tier, Trade } from '../engine/types.js';
+import type { BuildKind, DomesticOrders, FeePayer, GameEvent, GroupAssignment, HarborId, NationId, PaymentToken, Stock, Tier, Trade } from '../engine/types.js';
 import type { RoomView, SeatFlow } from '../server/protocol.js';
 import { BUILD_KINDS, TIERS } from '../scenario/meridian-strait.v0_1.js';
 import { S, setScenario } from '../scenario/active.js';
@@ -631,11 +631,14 @@ const ASSET_PLURAL = { farm: 'farms', mine: 'mines', well: 'oil wells', factory:
 
 // ---------------- Trade ----------------
 
+/** Who pays a trade's carrier fee, in words. */
+const payerName = (f: FeePayer) => (f === 'SPLIT' ? 'both sides, half each' : SHORT[f]);
+
 /** Where a locked trade's fee goes, for every party to read the same way. */
 const feeLine = (t: Trade): string => {
   if (!t.fee || !t.feePayer || (!t.carrier && !t.carriage)) return '';
   const to = feeTransfers(t);
-  return to.length ? ` → ${to.map((x) => `${SHORT[x.to]} receives ${x.amount}`).join(', ')}.` : ` → the payer carries it, so nobody is paid.`;
+  return to.length ? ` → ${to.map((x) => `${SHORT[x.from]} pays ${SHORT[x.to]} ${x.amount}`).join(', ')}.` : ` → the payer carries it, so nobody is paid.`;
 };
 
 function TradeCard({ t, me, send, live, spare }: { t: Trade; me: NationId; send: Send; live: boolean; spare?: { available: Stock; held: Stock; ship: number } }) {
@@ -665,19 +668,19 @@ function TradeCard({ t, me, send, live, spare }: { t: Trade; me: NationId; send:
           {t.carrier ? (
             <>
               Carried by {SHORT[t.carrier]} ({t.units} unit{t.units === 1 ? '' : 's'} of capacity)
-              {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${SHORT[t.feePayer]}`}
+              {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${payerName(t.feePayer)}`}
               {feeLine(t)}
             </>
           ) : t.carriage ? (
             <>
               Shipping: {t.carriage.map((c) => `${SHORT[c.nation]} ${c.units}`).join(', ')} unit{t.units === 1 ? '' : 's'}
-              {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${SHORT[t.feePayer]}`}
+              {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${payerName(t.feePayer)}`}
               {feeLine(t)}
             </>
           ) : t.autoShip ? (
             <>
               Shipping picked when it locks: {t.units} unit{t.units === 1 ? '' : 's'}, sender first, then receiver
-              {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${SHORT[t.feePayer]}`}
+              {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${payerName(t.feePayer)}`}
             </>
           ) : (
             'Capital only; no shipping needed'
@@ -759,10 +762,44 @@ function StockEditor({ value, onChange, max, label }: { value: Stock; onChange: 
 const capitalStep = () => (S.capitalUnit >= 100 ? 50 : 1);
 
 /** v0.3 carrier fee quote: the standard rate times the goods shipped, the surcharge, the total, who pays and who is paid. */
-function FeeQuote({ rate, units, extra, payer, me, carrier, cp }: { rate: number; units: number; extra: number; payer: NationId; me: NationId; carrier: NationId | null; cp: NationId | null }) {
+function FeeQuote({ rate, units, extra, payer, me, carrier, cp }: { rate: number; units: number; extra: number; payer: FeePayer; me: NationId; carrier: NationId | null; cp: NationId | null }) {
   const base = rate * units;
   const total = base + extra;
   const who = (n: NationId) => (n === me ? 'You' : SHORT[n]);
+  if (payer === 'SPLIT' && cp) {
+    const mine = total - Math.floor(total / 2);
+    return (
+      <div className="fee-quote" aria-label="Carrier fee">
+        <div className="fee-row">
+          <span>Standard rate</span>
+          <span>
+            {rate} a unit × {units} unit{units === 1 ? '' : 's'} of goods
+          </span>
+          <b>{base}</b>
+        </div>
+        <div className="fee-row">
+          <span>Surcharge</span>
+          <span className="muted">optional, set with the stepper</span>
+          <b>{extra}</b>
+        </div>
+        <div className="fee-row total">
+          <span>Total fee</span>
+          <span>
+            split: <b>you {mine}</b>, {SHORT[cp]} {total - mine}
+            {total % 2 ? ' (you proposed, so you pay the odd 1)' : ''}
+          </span>
+          <b>{total}</b>
+        </div>
+        <div className="fee-row">
+          <span>Goes to</span>
+          <span>{carrier ? `${who(carrier)}${carrier === me || carrier === cp ? `, so ${carrier === me ? 'your' : 'its'} own half stays put: only the other half is paid.` : ` receive${carrier === me ? '' : 's'} both halves.`}` : 'Whoever carries the goods: the sender first, then the receiver. A half paid by the side that carries stays with it.'}</span>
+          <span />
+        </div>
+        <small className="muted">Capital is not cargo. Nothing is paid until everyone accepts; the fee moves when Negotiate ends, with the goods.</small>
+      </div>
+    );
+  }
+  if (payer === 'SPLIT') return null;
   const other = payer === me ? cp : me;
   const goesTo = carrier
     ? carrier === payer
@@ -862,7 +899,8 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
   const [receive, setReceive] = useState<Stock>(ZERO);
   const [carrier, setCarrier] = useState<NationId | ''>('');
   const [extraFee, setFee] = useState(0);
-  const [feePayer, setFeePayer] = useState<NationId>(me.id);
+  const [feePayer, setFeePayer] = useState<FeePayer>(me.id);
+  const canSplit = rulesFor(p.scenarioVersion).feeSplit;
   const { msg, show, clear } = useOutcome();
   const units = give.grain + give.iron + give.fuel + receive.grain + receive.iron + receive.fuel;
   // v0.3: every shipment of goods pays the standard rate per unit; the stepper adds a surcharge on top.
@@ -880,7 +918,8 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
   if (carrier === me.id && units > me.shipping.available) problems.push(`You have ${me.shipping.available} free shipping capacity; this needs ${units}.`);
   if (rate === null && fee > 0 && !carrier) problems.push('A fee needs a carrier.');
   if (rate === null && fee > 0 && feePayer === carrier) problems.push('The carrier cannot pay its own fee.');
-  const myFee = fee > 0 && feePayer === me.id ? fee : 0;
+  // You propose, so on a split you pay the odd 1.
+  const myFee = fee <= 0 ? 0 : feePayer === me.id ? fee : feePayer === 'SPLIT' ? fee - Math.floor(fee / 2) : 0;
   if (give.capital + myFee > me.available.capital) problems.push('Not enough free capital for this trade and fee.');
 
   const roundTrades = me.trades.filter((t) => t.round === p.round);
@@ -938,9 +977,10 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
             {payerShown && (
               <label>
                 Paid by
-                <select value={feePayer} onChange={(e) => setFeePayer(e.target.value as NationId)}>
+                <select value={feePayer} onChange={(e) => setFeePayer(e.target.value as FeePayer)}>
                   <option value={me.id}>You</option>
                   {cp && <option value={cp}>{SHORT[cp]}</option>}
+                  {cp && canSplit && <option value="SPLIT">Split, half each</option>}
                 </select>
               </label>
             )}

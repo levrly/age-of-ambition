@@ -124,7 +124,8 @@ export interface Trade {
   outbound: Partial<Record<NationId, Stock>>;
   carrier: NationId | null;
   fee: number;
-  feePayer: NationId | null;
+  /** Who pays the carrier fee: one party, or SPLIT for half each (v0.4). */
+  feePayer: FeePayer | null;
   units: number;
   approvals: NationId[];
   requiredApprovers: NationId[];
@@ -254,8 +255,10 @@ export interface ProposeTradePayload {
   receive: Partial<Stock>;
   carrier?: NationId | null;
   fee?: number;
-  feePayer?: NationId | null;
+  feePayer?: FeePayer | null;
 }
+
+export type FeePayer = NationId | 'SPLIT';
 
 export type CommandBody =
   | { type: 'PROPOSE_TRADE'; payload: ProposeTradePayload }

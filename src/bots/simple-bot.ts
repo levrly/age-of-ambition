@@ -110,7 +110,7 @@ function expected(p: Projection): Stock {
     if (t.status !== 'LOCKED' || !t.parties.includes(m.id)) continue;
     const other = t.parties[0] === m.id ? t.parties[1] : t.parties[0];
     for (const k of ['capital', ...GOODS] as const) s[k] += (t.outbound[other]![k] ?? 0) - (t.outbound[m.id]![k] ?? 0);
-    if (t.feePayer === m.id) s.capital -= feePaid(t);
+    s.capital -= feePaid(t, m.id);
     s.capital += feeTransfers(t).filter((x) => x.to === m.id).reduce((a, x) => a + x.amount, 0);
   }
   return s;
@@ -156,7 +156,7 @@ function tradeValue(p: Projection, t: Trade): { value: number; reason: string } 
   for (const k of ['capital', ...GOODS] as const) {
     if (give[k] > m.available[k]) return { value: -99, reason: `not enough ${k}` };
   }
-  let v = get.capital - give.capital - (t.feePayer === m.id ? feePaid(t) : 0) + feeTransfers(t).filter((x) => x.to === m.id).reduce((a, x) => a + x.amount, 0);
+  let v = get.capital - give.capital - feePaid(t, m.id) + feeTransfers(t).filter((x) => x.to === m.id).reduce((a, x) => a + x.amount, 0);
   for (const g of GOODS) {
     // Value each unit at the margin: the first fuel a dry factory gets is worth more than the fifth.
     for (let i = 0; i < get[g]; i++) v += unitValue(p, { ...s, [g]: s[g] + i }, g);

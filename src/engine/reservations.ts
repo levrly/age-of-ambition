@@ -45,7 +45,7 @@ export function reserved(game: Game, n: NationId, opts: ReservationOptions = {})
     if (t.status !== 'LOCKED') continue;
     const out = t.outbound[n];
     if (out) addInto(r, out);
-    if (t.feePayer === n) r.capital += feePaid(t);
+    r.capital += feePaid(t, n);
   }
   for (const q of game.harborRequests) {
     if (q.status === 'STANDING' && q.nation === n && q.harbor !== opts.excludeRequestHarbor) r.capital += q.amount;

@@ -9,6 +9,7 @@ import { MERIDIAN_STRAIT_V0_1 as S, type NationId, type Resource, type Scenario 
 export const RULES_V0_1_VERSION = S.version; // 'meridian-strait/0.1+defaults/0.1'
 export const RULES_V0_2_VERSION = 'meridian-strait/0.2';
 export const RULES_V0_3_VERSION = 'meridian-strait/0.3';
+export const RULES_V0_4_VERSION = 'meridian-strait/0.4';
 
 export interface MarketTerms {
   /** Capital paid per unit bought from the outside market. */
@@ -37,6 +38,8 @@ export interface Ruleset {
    * trade that ships goods pays at least this much per unit, and names which of the two parties pays it.
    */
   carrierFee: number | null;
+  /** Whether a trade may split the carrier fee between its two parties (v0.4). */
+  feeSplit: boolean;
 }
 
 function deepFreeze<T>(o: T): T {
@@ -58,6 +61,7 @@ export const RULES_V0_1: Ruleset = deepFreeze({
   playerPhases: 'five',
   scenario: S,
   carrierFee: null,
+  feeSplit: false,
 });
 
 export const RULES_V0_2: Ruleset = deepFreeze({
@@ -72,6 +76,7 @@ export const RULES_V0_2: Ruleset = deepFreeze({
   playerPhases: 'three',
   scenario: S,
   carrierFee: null,
+  feeSplit: false,
 });
 
 /** v0.3 counts capital in hundreds: every capital amount is multiplied by this. Points do not change. */
@@ -115,9 +120,19 @@ export const RULES_V0_3: Ruleset = deepFreeze({
   // Provisional (approved December 20, 2026; rate from the map-first UI pack): 25 capital per unit of goods
   // shipped. The carrier may ask more; the trade names which party pays. Capital itself is not cargo.
   carrierFee: 25,
+  feeSplit: false,
 });
 
-export const RULESETS: Record<string, Ruleset> = { [RULES_V0_1.version]: RULES_V0_1, [RULES_V0_2.version]: RULES_V0_2, [RULES_V0_3.version]: RULES_V0_3 };
+/** v0.3 plus one option: the two parties may split the carrier fee, half each. */
+export const RULES_V0_4: Ruleset = deepFreeze({
+  ...RULES_V0_3,
+  version: RULES_V0_4_VERSION,
+  label: 'Meridian Strait v0.4 (v0.3 plus a split carrier fee)',
+  // Approved December 20, 2026 (map-first UI pack: You / Other / Split). An odd fee: the proposer pays the extra 1.
+  feeSplit: true,
+});
+
+export const RULESETS: Record<string, Ruleset> = { [RULES_V0_1.version]: RULES_V0_1, [RULES_V0_2.version]: RULES_V0_2, [RULES_V0_3.version]: RULES_V0_3, [RULES_V0_4.version]: RULES_V0_4 };
 
 export function rulesFor(version: string): Ruleset {
   const r = RULESETS[version];

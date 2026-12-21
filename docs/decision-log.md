@@ -311,3 +311,13 @@ fingerprints still pass. New solo games and new rooms use v0.3; saved games keep
 - **Open:** splitting the fee between the two sides (one payer only for now), and whether bots should propose fewer
   trades they can't complete (their refused acceptances rose from 88 to about 200 in the same 40 games; those offers
   simply lapse).
+
+## Ruleset v0.4: a split carrier fee (December 20, 2026)
+
+**Decision (Justin, approved in chat):** add the map-first UI pack's third fee option. A trade's carrier fee can now be paid by one side (as in v0.3) or **split, half each**.
+
+- Everything else is v0.3: capital in hundreds, a standard fee of 25 a unit of goods, the carrier may ask more.
+- An odd fee: the proposer pays the extra 1.
+- Each side's half is shared among the carriers by units carried. A half paid by the side that carries the goods stays with it, so nobody is paid for it.
+- v0.3 games refuse a split (BAD_FEE_PAYER); v0.1–v0.3 replays and fingerprints are unchanged.
+- New solo games and `scripts/room.ts` now default to v0.4. Computer players still pay the whole fee on their own offers; they accept a split from a player when the terms are worth it to them.

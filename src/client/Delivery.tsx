@@ -26,9 +26,9 @@ export interface ReceiptLine {
 export function settlementReceipt(events: GameEvent[], me: NationId): { lines: ReceiptLine[]; total: Stock } | null {
   const lines = events
     .filter((e) => e.type === 'TRADE_SETTLED')
-    .map((e) => ({ text: momentText(e) ?? 'A trade was delivered.', delta: myDeltas([e], me), fee: e.data['fee'] as number, payer: e.data['feePayer'] as NationId | null }))
+    .map((e) => ({ text: momentText(e) ?? 'A trade was delivered.', delta: myDeltas([e], me), fee: e.data['fee'] as number, payer: e.data['feePayer'] as NationId | 'SPLIT' | null }))
     .filter((l) => KEYS.some((k) => l.delta[k] !== 0))
-    .map((l) => ({ text: l.fee > 0 && l.payer ? `${l.text} Carrier fee ${l.fee}, paid by ${l.payer === me ? 'you' : l.payer.charAt(0) + l.payer.slice(1).toLowerCase()}.` : l.text, delta: l.delta }));
+    .map((l) => ({ text: l.fee > 0 && l.payer ? `${l.text} Carrier fee ${l.fee}, paid by ${l.payer === 'SPLIT' ? 'both sides, half each' : l.payer === me ? 'you' : l.payer.charAt(0) + l.payer.slice(1).toLowerCase()}.` : l.text, delta: l.delta }));
   if (!lines.length) return null;
   return { lines, total: myDeltas(events.filter((e) => e.type === 'TRADE_SETTLED'), me) };
 }

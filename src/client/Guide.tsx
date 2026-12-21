@@ -282,7 +282,7 @@ export function HowToPlay({ onClose, rules: version }: { onClose: () => void; ru
                 {R.carrierFee !== null && (
                   <>
                     {' '}
-                    <b>Carrier fee:</b> every trade that ships goods pays at least {R.carrierFee} capital a unit of goods (capital itself is not cargo), and the carrier may ask more. The trade names which of the two sides pays. The fee goes to whoever carries the goods; a share the payer carries on its own ships stays with it.
+                    <b>Carrier fee:</b> every trade that ships goods pays at least {R.carrierFee} capital a unit of goods (capital itself is not cargo), and the carrier may ask more. The trade names which of the two sides pays{R.feeSplit ? ', or splits it half each' : ''}. The fee goes to whoever carries the goods; a share the payer carries on its own ships stays with it.
                   </>
                 )}
               </li>

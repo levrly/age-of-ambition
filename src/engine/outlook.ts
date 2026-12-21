@@ -106,10 +106,8 @@ function afterTrades(g: Game, n: NationId): { stock: Stock; tradeCapital: number
     const other = t.parties[0] === n ? t.parties[1] : t.parties[0];
     for (const k of ['capital', ...RESOURCES] as const) s[k] += (t.outbound[other]![k] ?? 0) - (t.outbound[n]![k] ?? 0);
     tradeCapital += (t.outbound[other]!.capital ?? 0) - (t.outbound[n]!.capital ?? 0);
-    if (t.feePayer === n) {
-      s.capital -= feePaid(t);
-      tradeCapital -= feePaid(t);
-    }
+    s.capital -= feePaid(t, n);
+    tradeCapital -= feePaid(t, n);
   }
   return { stock: s, tradeCapital };
 }

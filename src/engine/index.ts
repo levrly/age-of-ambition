@@ -10,7 +10,7 @@ export { previewDomestic, projectFor, visibleTo } from './projection.js';
 export type { DomesticPreview, OwnNationView, Projection, PublicHarborView, PublicNationView, Viewer } from './projection.js';
 export { factoryNations, nationOutlook, producersOf } from './outlook.js';
 export type { Opportunity, Outlook, PowerParts } from './outlook.js';
-export { RULES_V0_1, RULES_V0_2, RULES_V0_3, RULESETS, rulesFor, rulesOf } from '../scenario/rulesets.js';
+export { RULES_V0_1, RULES_V0_2, RULES_V0_3, RULES_V0_4, RULESETS, rulesFor, rulesOf } from '../scenario/rulesets.js';
 export type { Ruleset } from '../scenario/rulesets.js';
 export { buildStory } from './story.js';
 export type { GameStory, StoryHighlight, StoryPair, StoryRound } from './story.js';

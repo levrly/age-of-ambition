@@ -11,7 +11,7 @@ import { existsSync, renameSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Room } from '../src/server/room.js';
-import { RULES_V0_1, RULES_V0_2, RULES_V0_3 } from '../src/scenario/rulesets.js';
+import { RULES_V0_1, RULES_V0_2, RULES_V0_3, RULES_V0_4 } from '../src/scenario/rulesets.js';
 import { createRoomServer } from '../src/server/http.js';
 
 const args = process.argv.slice(2);
@@ -32,9 +32,9 @@ if (flag('--new') && existsSync(saveFile)) {
   console.log(`Previous room archived to ${archived}`);
 }
 
-const rulesArg = opt('--rules', '0.3');
-const rules = rulesArg === '0.1' ? RULES_V0_1 : rulesArg === '0.2' ? RULES_V0_2 : rulesArg === '0.3' ? RULES_V0_3 : null;
-if (!rules) throw new Error(`--rules must be 0.1, 0.2 or 0.3 (got ${rulesArg})`);
+const rulesArg = opt('--rules', '0.4');
+const rules = rulesArg === '0.1' ? RULES_V0_1 : rulesArg === '0.2' ? RULES_V0_2 : rulesArg === '0.3' ? RULES_V0_3 : rulesArg === '0.4' ? RULES_V0_4 : null;
+if (!rules) throw new Error(`--rules must be 0.1, 0.2, 0.3 or 0.4 (got ${rulesArg})`);
 const room = new Room({ saveFile, rules: rules.version, bots: !flag('--no-bots') });
 const clientDir = fileURLToPath(new URL('../dist/client', import.meta.url));
 const server = createRoomServer(room, { clientDir, log: (l) => console.log(`[room] ${l}`) });

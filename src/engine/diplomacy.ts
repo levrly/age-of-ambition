@@ -34,7 +34,9 @@ export function proposeTrade(ctx: Ctx, actor: NationId, p: ProposeTradePayload):
     // v0.3: every shipment of goods pays at least the standard fee; one of the two parties pays it.
     if (units > 0) {
       if (fee < std * units) fail('FEE_TOO_LOW', `Shipping ${units} unit${units === 1 ? '' : 's'} costs at least ${std * units} capital (${std} a unit)`);
-      if (feePayer === null || (feePayer !== actor && feePayer !== p.counterparty)) fail('BAD_FEE_PAYER', 'The carrier fee is paid by one of the two parties');
+      if (feePayer === 'SPLIT') {
+        if (!rulesOf(g).feeSplit) fail('BAD_FEE_PAYER', 'This ruleset has no split carrier fee');
+      } else if (feePayer === null || (feePayer !== actor && feePayer !== p.counterparty)) fail('BAD_FEE_PAYER', 'The carrier fee is paid by one of the two parties');
     } else if (fee > 0 || feePayer !== null) {
       fail('FEE_WITHOUT_GOODS', 'Only a trade that ships goods pays a carrier fee');
     }
@@ -89,7 +91,7 @@ export function acceptTrade(ctx: Ctx, actor: NationId, tradeId: string): void {
   const carriage = t.autoShip && rulesOf(g).carrierFee !== null ? pickCarriage(g, t) : undefined;
   for (const party of t.parties) {
     const need = { ...t.outbound[party]! };
-    if (t.feePayer === party) need.capital += carriage ? feePaid({ ...t, carriage }) : t.fee;
+    need.capital += feePaid(carriage ? { ...t, carriage } : t, party);
     const av = available(g, party);
     for (const k of ['capital', ...RESOURCES] as const) {
       if (need[k] > av[k]) fail('INSUFFICIENT_AVAILABLE', `${party} has ${av[k]} uncommitted ${k}, needs ${need[k]} for ${t.id}`);
@@ -247,13 +249,13 @@ export function closeDiplomacy(ctx: Ctx): void {
       { nation: b, stock: { capital: outA.capital - outB.capital, grain: outA.grain - outB.grain, iron: outA.iron - outB.iron, fuel: outA.fuel - outB.fuel } },
     ];
     for (const x of feeTransfers(t)) {
-      const payer = g.nations[t.feePayer!];
+      const payer = g.nations[x.from];
       const carrier = g.nations[x.to];
       payer.inventory.capital -= x.amount;
       carrier.inventory.capital += x.amount;
       payer.ledger.tradeNetCapital -= x.amount;
       carrier.ledger.tradeNetCapital += x.amount;
-      deltas.push({ nation: t.feePayer!, stock: { capital: -x.amount } });
+      deltas.push({ nation: x.from, stock: { capital: -x.amount } });
       deltas.push({ nation: x.to, stock: { capital: x.amount } });
     }
     if (t.carrier) g.nations[t.carrier].shipping.used += t.units;
