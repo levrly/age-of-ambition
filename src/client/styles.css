@@ -2732,3 +2732,16 @@ input {
   padding-top: 8px;
   border-top: 1px dashed var(--line, #c9b98f);
 }
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent, #8a3b1f);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+.who-has-what tr.me td {
+  font-weight: 600;
+}

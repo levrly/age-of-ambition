@@ -890,6 +890,71 @@ function TradePreview({ me, give, receive, myFee }: { me: OwnNationView; give: S
   );
 }
 
+/**
+ * Each nation's yearly surplus and shortfall of goods, from its buildings (live for you, and for rivals when buildings
+ * are public; otherwise their starting table), with who wants what you have. Shows public facts only: stocks stay secret.
+ */
+function WhoHasWhat({ p, me, onPick }: { p: Projection; me: OwnNationView; onPick: (n: NationId) => void }) {
+  const goods = ['grain', 'iron', 'fuel'] as const;
+  const net = (n: NationId) => {
+    const a = n === me.id ? me.assets : p.nations[n].assets;
+    const st = S.nations[n];
+    const farm = a?.farm ?? st.farms, mine = a?.mine ?? st.mines, well = a?.well ?? st.wells, factory = a?.factory ?? st.factories;
+    return {
+      live: !!a,
+      v: { grain: farm * S.output.farm - S.food.demand, iron: mine * S.output.mine - factory * S.factory.iron, fuel: well * S.output.well - factory * S.factory.fuel },
+    };
+  };
+  const mine = net(me.id).v;
+  const fmt = (x: number) => (x > 0 ? `+${x}` : String(x));
+  return (
+    <Panel title="Who has what" aside={<small className="muted">each round, from buildings · stocks stay secret</small>}>
+      <table className="grid compact who-has-what">
+        <thead>
+          <tr>
+            <th>Nation</th>
+            {goods.map((g) => (
+              <th key={g}>{g}</th>
+            ))}
+            <th>Deal for you</th>
+          </tr>
+        </thead>
+        <tbody>
+          {NATIONS.map((n) => {
+            const { v, live } = net(n);
+            const gives = goods.filter((g) => v[g] > 0 && mine[g] < 0);
+            const wants = goods.filter((g) => v[g] < 0 && mine[g] > 0);
+            return (
+              <tr key={n} className={n === me.id ? 'me' : undefined}>
+                <td>
+                  {SHORT[n]}
+                  {n === me.id ? ' (you)' : ''}
+                  {!live && <small className="muted"> · start</small>}
+                </td>
+                {goods.map((g) => (
+                  <td key={g} className={v[g] > 0 ? 'ok' : v[g] < 0 ? 'warn-text' : 'muted'}>
+                    {v[g] > 0 ? `${fmt(v[g])} spare` : v[g] < 0 ? `needs ${-v[g]}` : '—'}
+                  </td>
+                ))}
+                <td>
+                  {n !== me.id && (gives.length || wants.length) ? (
+                    <button type="button" className="link-btn" onClick={() => onPick(n)}>
+                      {[gives.length ? `buy ${gives.join(', ')}` : '', wants.length ? `sell ${wants.join(', ')}` : ''].filter(Boolean).join(' · ')} →
+                    </button>
+                  ) : n !== me.id ? (
+                    <span className="muted small">no clear match</span>
+                  ) : null}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="muted small">Spare = made each round beyond its own factories and food. Clicking a deal starts a trade with that nation.</p>
+    </Panel>
+  );
+}
+
 /** v0.5: raids announced against you this round, and the escorts you send with your exports. */
 function EscortPanel({ p, me, send, live }: { p: Projection; me: OwnNationView; send: Send; live: boolean }) {
   const threats = p.events.filter((e) => e.type === 'RAID_DECLARED' && e.data['round'] === p.round);
@@ -981,6 +1046,7 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
           ))}
         </Panel>
       )}
+      <WhoHasWhat p={p} me={me} onPick={(n) => setCp(n)} />
       {rulesFor(p.scenarioVersion).seaRaids && <EscortPanel p={p} me={me} send={send} live={live} />}
       {live && (
         <Panel title="Propose a trade">
