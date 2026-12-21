@@ -25,6 +25,24 @@ type Send = (type: never, payload?: unknown) => Promise<{ accepted: boolean; mes
 
 const COUNTRY = Object.fromEntries(COUNTRIES.map((c) => [c.id, c])) as Record<string, Country>;
 const playerOf = (c: Country): NationId | null => (c.sovereignty.kind === 'player' ? c.sovereignty.nation : null);
+/**
+ * Each free port faces the strait: Maravia's east shore, Estoria's west shore, where the island ends in bluffs over
+ * deep water. The port is the coast point furthest toward the strait, a little inland.
+ */
+const FACING: Record<HarborId, 1 | -1> = { MARAVIA: 1, ESTORIA: -1 };
+const portCache: Partial<Record<HarborId, P2>> = {};
+function portAt(h: HarborId): P2 {
+  if (portCache[h]) return portCache[h]!;
+  const coast = worldGeometry().coasts[SITES[h].island]!;
+  const [cx, cy] = SITES[h].at;
+  const f = FACING[h];
+  // Furthest toward the strait, preferring points near the island's middle latitude.
+  const best = coast.reduce((a, q) => ((q[0] - cx) * f - Math.abs(q[1] - cy) * 0.6 > (a[0] - cx) * f - Math.abs(a[1] - cy) * 0.6 ? q : a), coast[0]!);
+  const out: P2 = [best[0] - f * 6, best[1]];
+  portCache[h] = out;
+  return out;
+}
+
 const siteOf = (c: Country): HarborId | null => (c.id === 'MARAVIA' || c.id === 'ESTORIA' ? c.id : null);
 
 function fill(c: Country): string {
@@ -382,8 +400,8 @@ export function Atlas({
             {detail !== 'world' && me && <ArmyPlans p={p} me={me} u={u} queued={queuedMilitary} />}
             {detail !== 'world' &&
               HARBORS.map((h) => {
-                const s = SITES[h];
-                const at = detail === 'site' ? { x: s.at[0], y: s.at[1] - 16 } : { x: s.at[0], y: s.at[1] };
+                const pa = portAt(h);
+                const at = detail === 'site' ? { x: pa[0] - FACING[h] * 30, y: pa[1] - 30 } : { x: pa[0], y: pa[1] };
                 return <Harbor key={h} p={p} h={h} at={at} scale={(detail === "site" ? 1 : 0.55) * u} selected={sel?.kind === 'site' && sel.id === h} onClick={() => openHarbor(h)} />;
               })}
           </svg>
@@ -477,7 +495,7 @@ function RaidFlags({ p, u }: { p: Projection; u: number }) {
   return (
     <g pointerEvents="none" className="raid-flags">
       {raids.map((e, i) => {
-        const at = SITES[e.data['harbor'] as HarborId].at;
+        const at = portAt(e.data['harbor'] as HarborId);
         return (
           <g key={e.seq} transform={`translate(${at[0] + 30 * u} ${at[1] - 40 * u - i * 26 * u}) scale(${u})`}>
             <path d="M0 14 V-14" stroke="var(--ink)" strokeWidth="1.6" />
@@ -552,7 +570,7 @@ function TradeRoutes({ p, me, u }: { p: Projection; me: OwnNationView | null; u:
             {ships.map(([from, g, path], k) => {
               const f = t.fates?.[from];
               const start = from === t.a ? A : B;
-              const hb = f ? SITES[f.harbor].at : null;
+              const hb = f ? portAt(f.harbor) : null;
               // Raided cargo turns off its route toward the raider's harbor: seized under the raider's flag, or sunk there.
               const raidPath = hb && f!.outcome !== 'REPELLED' ? `M${start[0]} ${start[1]} Q${c[0]} ${c[1]} ${hb[0]} ${hb[1] - 30}` : null;
               const label = !f ? goodsText(g) : f.outcome === 'CAPTURED' ? `${goodsText(g)}: seized by ${SHORT[f.raider]}` : f.outcome === 'SUNK' ? `${goodsText(g)}: sunk` : `${goodsText(g)} (escorted past ${SHORT[f.raider]})`;
@@ -654,52 +672,91 @@ function NationAssets({ p, me, u, close }: { p: Projection; me: OwnNationView | 
   );
 }
 
-/** Close-up of a harbor town on its island: beach, meadow, woods, town, quays, lighthouse, ships (decorative). */
+/**
+ * Close-up of a free port (decorative). The island rises to bluffs on the strait side, where the town and its quays sit
+ * in a cove over deep water; the sheltered back of the island has the beach, fields and woods.
+ */
 function SiteDetail({ h, coast }: { h: HarborId; coast: P2[] }) {
   const [cx, cy] = SITES[h].at;
+  const f = FACING[h];
+  const [px, py] = portAt(h);
+  const r = Math.max(...coast.map(([x, y]) => Math.hypot(x - cx, y - cy)));
   const inset = (k: number) => pathOf(coast.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k] as P2));
-  const trees: P2[] = [[-30, -22], [-22, -28], [-12, -30], [0, -32], [12, -28], [24, -22], [-34, -10], [30, -12], [-18, -18], [18, -16], [6, -22], [-6, -20]];
-  const houses: [number, number, string][] = [[-22, 6, '#b4583a'], [-13, 9, '#8c4a35'], [-4, 7, '#b4583a'], [6, 9, '#9a5a3c'], [15, 6, '#b4583a'], [-17, 15, '#8c4a35'], [-7, 16, '#b4583a'], [3, 16, '#8c4a35'], [12, 15, '#b4583a']];
+  const side = (q: P2) => ((q[0] - cx) * f) / r; // 1 = the strait shore, -1 = the sheltered back
+  // Bluffs: rock along the strait-facing shore, hachures running inland, a gap left for the cove.
+  const cliff = coast.filter((q) => side(q) > 0.15 && Math.hypot(q[0] - px, q[1] - py) > 9);
+  const beach = coast.filter((q) => side(q) < -0.25);
+  const run = (pts: P2[]) => {
+    // Coast points in order, split where the run breaks.
+    const runs: P2[][] = [];
+    for (const q of pts) {
+      const last = runs.at(-1)?.at(-1);
+      if (last && Math.hypot(q[0] - last[0], q[1] - last[1]) < 16) runs.at(-1)!.push(q);
+      else runs.push([q]);
+    }
+    return runs.filter((x) => x.length > 1).map((x) => x.map(([a, b], k) => `${k ? 'L' : 'M'}${a} ${b}`).join(' '));
+  };
+  const toward = (q: P2, k: number): P2 => [q[0] + (cx - q[0]) * k, q[1] + (cy - q[1]) * k];
+  const trees: P2[] = [[-0.55, -0.3], [-0.45, -0.45], [-0.35, -0.2], [-0.6, 0.05], [-0.25, -0.5], [-0.15, -0.35], [-0.5, 0.25], [-0.3, 0.35]];
+  const fields: P2[] = [[-0.2, 0.2], [-0.05, 0.4]];
+  const at = (dx: number, dy: number): P2 => [cx + dx * f * r, cy + dy * r];
+  const houses: [number, number, string][] = [[-14, -8, '#b4583a'], [-9, -2, '#8c4a35'], [-15, 3, '#b4583a'], [-8, 8, '#9a5a3c'], [-19, -2, '#8c4a35'], [-21, 8, '#b4583a'], [-13, 13, '#8c4a35']];
   return (
     <g pointerEvents="none" className="site-detail">
-      <path d={pathOf(coast)} fill="#e4cd92" />
-      <path d={inset(0.84)} fill="#a8bb72" />
-      <path d={inset(0.6)} fill="#94ab62" opacity=".7" />
-      {[[-26, -2], [22, -4]].map(([dx, dy], i) => (
-        <path key={`r${i}`} d={`M${cx + dx! - 7} ${cy + dy! + 4} L${cx + dx!} ${cy + dy! - 6} L${cx + dx! + 8} ${cy + dy! + 4} Z`} fill="#a79c86" stroke="#4a4234" strokeWidth=".5" />
+      {/* deep water off the bluffs */}
+      <ellipse cx={px + f * 26} cy={py} rx={34} ry={44} fill="#1f4f6b" opacity=".32" />
+      <ellipse cx={px + f * 22} cy={py} rx={20} ry={28} fill="#173f57" opacity=".35" />
+      {['9', '14', '18'].map((d, k) => (
+        <text key={d} x={px + f * (16 + k * 11)} y={py - 30 + k * 26} fontSize="5" fill="#dbe9ef" fontStyle="italic" textAnchor="middle">
+          {d} fm
+        </text>
       ))}
-      {trees.map(([dx, dy], i) => (
-        <g key={`t${i}`} transform={`translate(${cx + dx} ${cy + dy})`}>
-          <circle r="3.6" fill={i % 2 ? '#5d7a3e' : '#6f8b48'} stroke="#2f3b22" strokeWidth=".4" />
-          <circle cx="-1" cy="-1" r="1.4" fill="#8aa75a" />
-        </g>
+      <path d={pathOf(coast)} fill="#8fa560" />
+      <path d={inset(0.7)} fill="#a2b06c" opacity=".8" />
+      {run(beach).map((d, k) => (
+        <path key={`b${k}`} d={d} stroke="#e4cd92" strokeWidth="6" fill="none" strokeLinecap="round" />
       ))}
-      <path d={`M${cx - 28} ${cy + 22} Q${cx} ${cy + 26} ${cx + 28} ${cy + 22}`} stroke="#c9b27a" strokeWidth="5" fill="none" />
-      {houses.map(([dx, dy, roof], i) => (
-        <g key={`h${i}`} transform={`translate(${cx + dx} ${cy + dy})`}>
+      {run(cliff).map((d, k) => (
+        <path key={`c${k}`} d={d} stroke="#6e6250" strokeWidth="3.2" fill="none" strokeLinecap="round" />
+      ))}
+      {cliff.map((q, k) => {
+        const [x2, y2] = toward(q, 0.16);
+        return <path key={`hc${k}`} d={`M${q[0]} ${q[1]} L${x2} ${y2}`} stroke="#4a4234" strokeWidth=".7" />;
+      })}
+      {fields.map(([dx, dy], k) => {
+        const [x, y] = at(dx, dy);
+        return <rect key={`f${k}`} x={x - 7} y={y - 4} width={14} height={8} fill="#c9b765" stroke="#8a7a3c" strokeWidth=".4" transform={`rotate(-12 ${x} ${y})`} />;
+      })}
+      {trees.map(([dx, dy], k) => {
+        const [x, y] = at(dx, dy);
+        return (
+          <g key={`t${k}`} transform={`translate(${x} ${y})`}>
+            <circle r="3.6" fill={k % 2 ? '#5d7a3e' : '#6f8b48'} stroke="#2f3b22" strokeWidth=".4" />
+            <circle cx="-1" cy="-1" r="1.4" fill="#8aa75a" />
+          </g>
+        );
+      })}
+      {/* the town climbs the slope behind the cove */}
+      {houses.map(([dx, dy, roof], k) => (
+        <g key={`h${k}`} transform={`translate(${px + dx * f} ${py + dy})`}>
           <rect x={-3.4} y={-2.2} width={6.8} height={5} fill="#f3ead6" stroke="#3b3428" strokeWidth=".4" />
-          <rect x={0.6} y={0.4} width={1.6} height={2.4} fill="#6b4a2b" />
           <path d="M-4 -2.2 L0 -5.6 L4 -2.2 Z" fill={roof} stroke="#3b3428" strokeWidth=".4" />
         </g>
       ))}
-      <g transform={`translate(${cx + 2} ${cy - 1})`}>
-        <rect x={-5} y={-6} width={10} height={7} fill="#e9dfc8" stroke="#3b3428" strokeWidth=".5" />
-        <path d="M-6 -6 L0 -11 L6 -6 Z" fill="#6f5a43" stroke="#3b3428" strokeWidth=".5" />
-        <rect x={-1.2} y={-14} width={2.4} height={4} fill="#e9dfc8" stroke="#3b3428" strokeWidth=".4" />
-      </g>
-      <path d={`M${cx - 30} ${cy + 30} H${cx + 30} M${cx - 20} ${cy + 30} V${cy + 42} M${cx} ${cy + 30} V${cy + 45} M${cx + 20} ${cy + 30} V${cy + 42}`} stroke="#7a5a35" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-      <g transform={`translate(${cx + 40} ${cy - 6})`}>
+      {/* quays run straight out into deep water */}
+      <path d={`M${px} ${py - 10} V${py + 10} M${px} ${py - 6} h${f * 16} M${px} ${py + 1} h${f * 20} M${px} ${py + 8} h${f * 14}`} stroke="#7a5a35" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      {/* lighthouse on the headland */}
+      <g transform={`translate(${(cliff[0] ?? [px, py - 30])[0] - f * 4} ${(cliff[0] ?? [px, py - 30])[1]})`}>
         <path d="M-5 4 h10 l-2 -3 h-6 Z" fill="#a79c86" />
         <rect x={-2} y={-10} width={4} height={12} fill="#f3ead6" stroke="#3b3428" strokeWidth=".4" />
         <rect x={-2} y={-6} width={4} height={1.8} fill="#b4583a" />
         <rect x={-2} y={-1} width={4} height={1.8} fill="#b4583a" />
         <circle cy={-11.5} r={2} fill="#f2c94c" stroke="#3b3428" strokeWidth=".3" />
       </g>
-      {[[-22, 50, 1], [16, 54, 0.85], [-48, 30, 0.75], [52, 36, 0.8]].map(([dx, dy, k], i) => (
-        <g key={`s${i}`} transform={`translate(${cx + dx!} ${cy + dy!}) scale(${k})`}>
+      {[[24, -4, 1], [30, 10, 0.85], [44, -18, 0.75], [48, 22, 0.8]].map(([dx, dy, k], i) => (
+        <g key={`s${i}`} transform={`translate(${px + dx! * f} ${py + dy!}) scale(${k})`}>
           <path d="M-8 0 h16 l-3 3.4 h-10 Z" fill="#6b4a2b" stroke="#3b3428" strokeWidth=".4" />
           <path d="M-1 0 V-12 L6 -1 Z M-2 0 V-9 L-7 -1 Z" fill="#f6f0e2" stroke="#3b3428" strokeWidth=".4" />
-          <path d="M-14 6 q3 -2 6 0 M8 7 q3 -2 6 0" stroke="#e9f3f4" strokeWidth=".7" fill="none" />
         </g>
       ))}
     </g>
@@ -794,7 +851,7 @@ export function battles(p: Projection): Battle[] {
     .map((e) => ({ harbor: e.data['harbor'] as HarborId, round: e.round, text: momentText(e) ?? e.type, captured: e.type === 'HARBOR_CAPTURED' }));
 }
 
-const placeOf = (me: NationId, x: 'HOME' | HarborId): P2 => (x === 'HOME' ? HUB(me) : SITES[x].at);
+const placeOf = (me: NationId, x: 'HOME' | HarborId): P2 => (x === 'HOME' ? HUB(me) : portAt(x));
 
 /** Your planned moves: solid arrows for attacks (gold if enough, hollow red if not), dotted for groups coming home. */
 function ArmyPlans({ p, me, u, queued }: { p: Projection; me: OwnNationView; u: number; queued?: MilitaryOrders | null }) {
@@ -842,7 +899,7 @@ function Battles({ p, u }: { p: Projection; u: number }) {
   return (
     <g className="atlas-battles" pointerEvents="none">
       {battles(p).map((b, i) => {
-        const [x, y] = SITES[b.harbor].at;
+        const [x, y] = portAt(b.harbor);
         return (
           <g key={i} transform={`translate(${x - 34 * u} ${y - 30 * u}) scale(${u})`}>
             <circle r={11} fill={b.captured ? '#a8432c' : '#fbf6ea'} stroke="var(--ink)" strokeWidth={1.4} />
