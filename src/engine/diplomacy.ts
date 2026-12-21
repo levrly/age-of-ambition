@@ -1,9 +1,9 @@
 /** Phase 2, Diplomacy, trade and concession bids (F§4.2, F§5, F§7, D1–D3, B1–B3, B14, B15). */
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S } from '../scenario/active.js';
 import { rulesOf } from '../scenario/rulesets.js';
 import { available, availableCapacity } from './reservations.js';
 import type { Game, GameEvent, HarborId, NationId, ProposeTradePayload, Tier, Trade } from './types.js';
-import { addInto, Ctx, fail, goodsUnits, HARBOR_IDS, isHarbor, isNation, PUBLIC, privateTo, requireNonNegInt, RESOURCES, toStock } from './util.js';
+import { addInto, Ctx, fail, feePaid, feeTransfers, goodsUnits, HARBOR_IDS, isHarbor, isNation, PUBLIC, privateTo, requireNonNegInt, RESOURCES, toStock } from './util.js';
 
 function findTrade(g: Game, id: string): Trade {
   const t = g.trades.find((x) => x.id === id);
@@ -29,7 +29,16 @@ export function proposeTrade(ctx: Ctx, actor: NationId, p: ProposeTradePayload):
   const autoShip = units > 0 && carrier === null;
   if (autoShip && !rulesOf(g).autoShipping) fail('NO_CARRIER', 'Every shipment of goods must name one carrier (F§5)');
   const feePayer = p.feePayer ?? null;
-  if (fee > 0) {
+  const std = rulesOf(g).carrierFee;
+  if (std !== null) {
+    // v0.3: every shipment of goods pays at least the standard fee; one of the two parties pays it.
+    if (units > 0) {
+      if (fee < std * units) fail('FEE_TOO_LOW', `Shipping ${units} unit${units === 1 ? '' : 's'} costs at least ${std * units} capital (${std} a unit)`);
+      if (feePayer === null || (feePayer !== actor && feePayer !== p.counterparty)) fail('BAD_FEE_PAYER', 'The carrier fee is paid by one of the two parties');
+    } else if (fee > 0 || feePayer !== null) {
+      fail('FEE_WITHOUT_GOODS', 'Only a trade that ships goods pays a carrier fee');
+    }
+  } else if (fee > 0) {
     if (carrier === null) fail('FEE_WITHOUT_CARRIER', 'A carrier fee needs a carrier');
     if (feePayer === null || (feePayer !== actor && feePayer !== p.counterparty)) fail('BAD_FEE_PAYER', 'The fee is paid by one of the two parties (B14)');
     if (feePayer === carrier) fail('BAD_FEE_PAYER', 'The carrier cannot pay its own fee');
@@ -76,9 +85,11 @@ export function acceptTrade(ctx: Ctx, actor: NationId, tradeId: string): void {
   }
 
   // Last approval: validate and reserve everything atomically (D1, B14). Incoming goods never count (D2).
+  // With a standard fee, carriers are fixed first so the payer only needs the share it hands to others.
+  const carriage = t.autoShip && rulesOf(g).carrierFee !== null ? pickCarriage(g, t) : undefined;
   for (const party of t.parties) {
     const need = { ...t.outbound[party]! };
-    if (t.feePayer === party) need.capital += t.fee;
+    if (t.feePayer === party) need.capital += carriage ? feePaid({ ...t, carriage }) : t.fee;
     const av = available(g, party);
     for (const k of ['capital', ...RESOURCES] as const) {
       if (need[k] > av[k]) fail('INSUFFICIENT_AVAILABLE', `${party} has ${av[k]} uncommitted ${k}, needs ${need[k]} for ${t.id}`);
@@ -88,7 +99,7 @@ export function acceptTrade(ctx: Ctx, actor: NationId, tradeId: string): void {
     const cap = availableCapacity(g, t.carrier);
     if (t.units > cap) fail('INSUFFICIENT_CAPACITY', `${t.carrier} has ${cap} uncommitted shipping capacity, needs ${t.units}`);
   }
-  if (t.autoShip) t.carriage = pickCarriage(g, t);
+  if (t.autoShip) t.carriage = carriage ?? pickCarriage(g, t);
   t.approvals = approvals;
   t.status = 'LOCKED';
   t.lockedSeq = g.nextSeq;
@@ -235,15 +246,15 @@ export function closeDiplomacy(ctx: Ctx): void {
       { nation: a, stock: { capital: outB.capital - outA.capital, grain: outB.grain - outA.grain, iron: outB.iron - outA.iron, fuel: outB.fuel - outA.fuel } },
       { nation: b, stock: { capital: outA.capital - outB.capital, grain: outA.grain - outB.grain, iron: outA.iron - outB.iron, fuel: outA.fuel - outB.fuel } },
     ];
-    if (t.fee > 0 && t.feePayer && t.carrier) {
-      const payer = g.nations[t.feePayer];
-      const carrier = g.nations[t.carrier];
-      payer.inventory.capital -= t.fee;
-      carrier.inventory.capital += t.fee;
-      payer.ledger.tradeNetCapital -= t.fee;
-      carrier.ledger.tradeNetCapital += t.fee;
-      deltas.push({ nation: t.feePayer, stock: { capital: -t.fee } });
-      deltas.push({ nation: t.carrier, stock: { capital: t.fee } });
+    for (const x of feeTransfers(t)) {
+      const payer = g.nations[t.feePayer!];
+      const carrier = g.nations[x.to];
+      payer.inventory.capital -= x.amount;
+      carrier.inventory.capital += x.amount;
+      payer.ledger.tradeNetCapital -= x.amount;
+      carrier.ledger.tradeNetCapital += x.amount;
+      deltas.push({ nation: t.feePayer!, stock: { capital: -x.amount } });
+      deltas.push({ nation: x.to, stock: { capital: x.amount } });
     }
     if (t.carrier) g.nations[t.carrier].shipping.used += t.units;
     for (const c of t.carriage ?? []) g.nations[c.nation].shipping.used += c.units;

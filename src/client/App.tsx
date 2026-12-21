@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { NationId } from '../engine/types.js';
 import type { RoomMeta } from '../server/protocol.js';
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S } from '../scenario/active.js';
 import { api, ApiError, clearSession, loadSession, saveSession, useRoom, type Session } from './api.js';
 import { FacilitatorView } from './FacilitatorView.js';
 import { HowToPlayButton } from './Guide.js';

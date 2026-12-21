@@ -5,7 +5,7 @@
 import { apply, createGame } from '../engine/engine.js';
 import { projectFor } from '../engine/projection.js';
 import type { CommandBody, Game, GameEvent, NationId } from '../engine/types.js';
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S, withScenario } from '../scenario/active.js';
 import { botDecide, personalityFor, type BotLevel, type BotStep } from './simple-bot.js';
 
 export const NATIONS = ['IRON', 'MERIDIAN', 'CONTINENTAL', 'AZHAR'] as const;
@@ -56,7 +56,7 @@ export function runCampaign(version: string, seed: number, levels: Partial<Recor
 }
 
 /** The same campaign, also returning the finished game (for the story screen and its tests). */
-export function playCampaign(version: string, seed: number, levels: Partial<Record<NationId, BotLevel>> = {}): { result: CampaignResult; game: Game } {
+function playCampaign_(version: string, seed: number, levels: Partial<Record<NationId, BotLevel>> = {}): { result: CampaignResult; game: Game } {
   let game: Game = createGame(version);
   let counter = 0;
   const pers = Object.fromEntries(NATIONS.map((n) => [n, personalityFor(seed, n, levels[n] ?? 'steady')])) as Record<NationId, ReturnType<typeof personalityFor>>;
@@ -175,4 +175,10 @@ export function playCampaign(version: string, seed: number, levels: Partial<Reco
   }
   res.winners = game.result!.winners;
   return { result: res, game };
+}
+
+
+/** playCampaign, run under the scenario of the game's ruleset. */
+export function playCampaign(...args: Parameters<typeof playCampaign_>): ReturnType<typeof playCampaign_> {
+  return withScenario(args[0], () => playCampaign_(...args));
 }

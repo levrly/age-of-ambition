@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { OwnNationView, Projection } from '../engine/projection.js';
 import type { NationId } from '../engine/types.js';
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S, setScenario } from '../scenario/active.js';
 import { RULES_V0_1_VERSION, rulesFor } from '../scenario/rulesets.js';
 import { NATIONS, SHORT } from './ui.js';
 
@@ -165,6 +165,7 @@ export function HowToPlayButton({ className, rules }: { className?: string; rule
 
 export function HowToPlay({ onClose, rules: version }: { onClose: () => void; rules?: string }) {
   const R = rulesFor(version ?? RULES_V0_1_VERSION);
+  setScenario(R.version); // the numbers below follow this ruleset (the home screen shows the one new games use)
   const v2 = R.playerPhases === 'three';
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -198,7 +199,7 @@ export function HowToPlay({ onClose, rules: version }: { onClose: () => void; ru
         </p>
         <ul>
           <li>
-            <b>Economy (up to 50):</b> farms, mines, wells and factories that are actually used (up to {S.scoring.utilizedCap}: {S.scoring.utilizedPointsPerFactory} per factory run, {S.scoring.utilizedPointsPerUnit} per unit of this round's production you use, trade away or sell), steady income each round (up to {S.scoring.incomeCap}: {S.scoring.incomePointsPerCapital} per capital of net income), and the capital you save (up to {S.scoring.reservesCap}: 1 per {S.scoring.reservesCapitalPerPoint} capital). Capital beyond {S.scoring.reservesCap * S.scoring.reservesCapitalPerPoint} adds nothing.
+            <b>Economy (up to 50):</b> farms, mines, wells and factories that are actually used (up to {S.scoring.utilizedCap}: {S.scoring.utilizedPointsPerFactory} per factory run, {S.scoring.utilizedPointsPerUnit} per unit of this round's production you use, trade away or sell), steady income each round (up to {S.scoring.incomeCap}: {S.scoring.incomePointsPerCapital * S.capitalUnit} per {S.capitalUnit === 1 ? '' : `${S.capitalUnit} `}capital of net income), and the capital you save (up to {S.scoring.reservesCap}: 1 per {S.scoring.reservesCapitalPerPoint} capital). Capital beyond {S.scoring.reservesCap * S.scoring.reservesCapitalPerPoint} adds nothing.
           </li>
           <li>
             <b>Harbors (up to 40):</b> rights at, or control of, Maravia and Estoria, up to {S.scoring.harborCap} each. Your best right at a harbor scores: ordinary access {T.ORDINARY.score}, secured {T.SECURED.score}, preferential {T.PREFERENTIAL.score}, primary {T.PRIMARY.score}. Holding a captured harbor scores {S.occupation.disrupted.score} while damaged, {S.occupation.restored.score} once repaired.
@@ -226,7 +227,7 @@ export function HowToPlay({ onClose, rules: version }: { onClose: () => void; ru
           </li>
           {R.market && (
             <li>
-              <b>Outside market</b> (in the Orders phase): buy grain at {R.market.buyPrice.grain} capital a unit, iron or fuel at {R.market.buyPrice.iron}. Sell {R.market.sellLot.iron} iron or {R.market.sellLot.fuel} fuel for 1 capital. It always works, but trading with another player is almost always the better deal.
+              <b>Outside market</b> (in the Orders phase): buy grain at {R.market.buyPrice.grain} capital a unit, iron or fuel at {R.market.buyPrice.iron}. Sell {R.market.sellLot.iron} iron or {R.market.sellLot.fuel} fuel for {R.market.lotPrice} capital. It always works, but trading with another player is almost always the better deal.
             </li>
           )}
           <li>There is no debt. If you can't pay for something, it doesn't happen.</li>
@@ -278,6 +279,12 @@ export function HowToPlay({ onClose, rules: version }: { onClose: () => void; ru
             <ol>
               <li>
                 <b>Negotiate (about 4 minutes).</b> Production has arrived. Talk, trade and bid for harbor rights. A trade locks when both sides accept and is delivered when the phase ends. Shipping is picked for you: the nation sending goods carries what it can, the other side carries the rest. If you both run out, name a third nation as carrier, usually for a fee.
+                {R.carrierFee !== null && (
+                  <>
+                    {' '}
+                    <b>Carrier fee:</b> every trade that ships goods pays at least {R.carrierFee} capital a unit of goods (capital itself is not cargo), and the carrier may ask more. The trade names which of the two sides pays. The fee goes to whoever carries the goods; a share the payer carries on its own ships stays with it.
+                  </>
+                )}
               </li>
               <li>
                 <b>Orders (about 3 minutes).</b> One screen: buy or sell on the outside market, run your factories, order builds for next round and send task groups to attack a harbor. Army upkeep is paid: {M.homeUpkeep} capital per group at home, {M.foreignUpkeep} at a harbor. The screen shows exactly what you will have after income and upkeep.

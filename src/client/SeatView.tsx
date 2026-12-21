@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DomesticPreview, OwnNationView, Projection } from '../engine/projection.js';
 import type { BuildKind, DomesticOrders, GameEvent, GroupAssignment, HarborId, NationId, PaymentToken, Stock, Tier, Trade } from '../engine/types.js';
 import type { RoomView, SeatFlow } from '../server/protocol.js';
-import { BUILD_KINDS, MERIDIAN_STRAIT_V0_1 as S, TIERS } from '../scenario/meridian-strait.v0_1.js';
+import { BUILD_KINDS, TIERS } from '../scenario/meridian-strait.v0_1.js';
+import { S, setScenario } from '../scenario/active.js';
 import { rulesFor } from '../scenario/rulesets.js';
 import { api, type CommandOutcome, type Session } from './api.js';
 import { Board } from './Board.js';
@@ -38,6 +39,7 @@ type Win = 'guide' | 'position' | 'analyst' | 'news' | 'nation' | 'trade' | 'har
 
 export function SeatView({ session, view, send, serverNow, offline, onLeave }: { session: Extract<Session, { kind: 'seat' }>; view: RoomView; send: Send; serverNow: () => number; offline: boolean; onLeave: () => void }) {
   const p = view.projection;
+  setScenario(p.scenarioVersion); // the numbers below follow this game's ruleset
   const me = p.me!;
   const flow = view.flow;
   const solo = !!flow?.solo;
@@ -537,9 +539,15 @@ function TradeCard({ t, me, send, live, spare }: { t: Trade; me: NationId; send:
               {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${SHORT[t.feePayer]}`}
             </>
           ) : t.carriage ? (
-            <>Shipping: {t.carriage.map((c) => `${SHORT[c.nation]} ${c.units}`).join(', ')} unit{t.units === 1 ? '' : 's'}</>
+            <>
+              Shipping: {t.carriage.map((c) => `${SHORT[c.nation]} ${c.units}`).join(', ')} unit{t.units === 1 ? '' : 's'}
+              {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${SHORT[t.feePayer]}`}
+            </>
           ) : t.autoShip ? (
-            <>Shipping picked when it locks: {t.units} unit{t.units === 1 ? '' : 's'}, sender first, then receiver</>
+            <>
+              Shipping picked when it locks: {t.units} unit{t.units === 1 ? '' : 's'}, sender first, then receiver
+              {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${SHORT[t.feePayer]}`}
+            </>
           ) : (
             'Capital only; no shipping needed'
           )}
@@ -598,7 +606,7 @@ function StockEditor({ value, onChange, max, label }: { value: Stock; onChange: 
           <span className={`res-${k}`}>
             {RES_GLYPH[k]} {RES_LABEL[k]}
           </span>
-          <Stepper value={value[k]} max={max?.[k]} label={`${label} ${k}`} onChange={(v) => onChange({ ...value, [k]: v })} />
+          <Stepper value={value[k]} max={max?.[k]} step={k === 'capital' ? capitalStep() : 1} label={`${label} ${k}`} onChange={(v) => onChange({ ...value, [k]: v })} />
           {max && (
             <small className="muted">
               {value[k] > 0 ? (
@@ -616,6 +624,99 @@ function StockEditor({ value, onChange, max, label }: { value: Stock; onChange: 
   );
 }
 
+/** Capital steppers move in 50s once capital is counted in hundreds (v0.3); typing any amount still works. */
+const capitalStep = () => (S.capitalUnit >= 100 ? 50 : 1);
+
+/** v0.3 carrier fee quote: the standard rate times the goods shipped, the surcharge, the total, who pays and who is paid. */
+function FeeQuote({ rate, units, extra, payer, me, carrier, cp }: { rate: number; units: number; extra: number; payer: NationId; me: NationId; carrier: NationId | null; cp: NationId | null }) {
+  const base = rate * units;
+  const total = base + extra;
+  const who = (n: NationId) => (n === me ? 'You' : SHORT[n]);
+  const other = payer === me ? cp : me;
+  const goesTo = carrier
+    ? carrier === payer
+      ? `${who(carrier)} carry${carrier === me ? '' : 'ies'} the goods, so the fee stays with ${carrier === me ? 'you' : SHORT[carrier]}: nobody is paid.`
+      : `${who(carrier)} receive${carrier === me ? '' : 's'} ${total}.`
+    : `Whoever carries the goods: the sender first, then the receiver, split by units. A share ${who(payer).toLowerCase() === 'you' ? 'you carry' : `${SHORT[payer]} carries`} on ${payer === me ? 'your' : 'its'} own ships stays with ${payer === me ? 'you' : 'them'}.`;
+  return (
+    <div className="fee-quote" aria-label="Carrier fee">
+      <div className="fee-row">
+        <span>Standard rate</span>
+        <span>
+          {rate} a unit × {units} unit{units === 1 ? '' : 's'} of goods
+        </span>
+        <b>{base}</b>
+      </div>
+      <div className="fee-row">
+        <span>Surcharge</span>
+        <span className="muted">optional, set with the stepper</span>
+        <b>{extra}</b>
+      </div>
+      <div className="fee-row total">
+        <span>Total fee</span>
+        <span>
+          paid by <b>{who(payer)}</b>
+          {other ? ` (not ${who(other).toLowerCase() === 'you' ? 'you' : SHORT[other]})` : ''}
+        </span>
+        <b>{total}</b>
+      </div>
+      <div className="fee-row">
+        <span>Goes to</span>
+        <span>{goesTo}</span>
+        <span />
+      </div>
+      <small className="muted">Capital is not cargo. Nothing is paid until everyone accepts; the fee moves when Negotiate ends, with the goods.</small>
+    </div>
+  );
+}
+
+/** What this offer would do to your stock: a preview only. Nothing is reserved until every party accepts. */
+function TradePreview({ me, give, receive, myFee }: { me: OwnNationView; give: Stock; receive: Stock; myFee: number }) {
+  const out = { ...give, capital: give.capital + myFee };
+  return (
+    <div className="trade-preview" aria-label="Preview of this offer">
+      <div className="preview-tag">PREVIEW · nothing changes until everyone accepts</div>
+      <table className="grid compact">
+        <thead>
+          <tr>
+            <th />
+            <th>Current</th>
+            <th>Available now</th>
+            <th>Available once agreed</th>
+            <th>After delivery</th>
+          </tr>
+        </thead>
+        <tbody>
+          {STOCK_KEYS.map((k) => {
+            const after = me.inventory[k] - out[k] + receive[k];
+            const delta = after - me.inventory[k];
+            return (
+              <tr key={k}>
+                <td className={`res-${k}`}>
+                  {RES_GLYPH[k]} {RES_LABEL[k]}
+                </td>
+                <td>{me.inventory[k]}</td>
+                <td>{me.available[k]}</td>
+                <td className={me.available[k] - out[k] < 0 ? 'short' : ''}>{me.available[k] - out[k]}</td>
+                <td>
+                  {after}{' '}
+                  {delta !== 0 && (
+                    <small className="muted">
+                      ({delta > 0 ? '+' : '−'}
+                      {Math.abs(delta)}
+                      {receive[k] > 0 ? ', incoming not usable until delivered' : ''})
+                    </small>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: OwnNationView; send: Send; seated: NationId[]; bots: NationId[]; preset?: { n: NationId; at: number } | null }) {
   const live = p.phase === 'DIPLOMACY';
   const auto = rulesFor(p.scenarioVersion).autoShipping;
@@ -629,10 +730,15 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
   const [give, setGive] = useState<Stock>(ZERO);
   const [receive, setReceive] = useState<Stock>(ZERO);
   const [carrier, setCarrier] = useState<NationId | ''>('');
-  const [fee, setFee] = useState(0);
+  const [extraFee, setFee] = useState(0);
   const [feePayer, setFeePayer] = useState<NationId>(me.id);
   const { msg, show, clear } = useOutcome();
   const units = give.grain + give.iron + give.fuel + receive.grain + receive.iron + receive.fuel;
+  // v0.3: every shipment of goods pays the standard rate per unit; the stepper adds a surcharge on top.
+  const rate = rulesFor(p.scenarioVersion).carrierFee;
+  const baseFee = rate !== null ? rate * units : 0;
+  const fee = rate !== null ? (units > 0 ? baseFee + extraFee : 0) : extraFee;
+  const payerShown = rate !== null ? units > 0 : fee > 0;
   const empty = units === 0 && give.capital === 0 && receive.capital === 0;
   const third = carrier && carrier !== me.id && carrier !== cp;
   const problems: string[] = [];
@@ -641,8 +747,8 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
   if (third && noPlayer(carrier)) problems.push(`Nobody is playing ${SHORT[carrier]}, so they can never agree to carry it.`);
   if (units > 0 && !carrier && !auto) problems.push('Goods must have one carrier.');
   if (carrier === me.id && units > me.shipping.available) problems.push(`You have ${me.shipping.available} free shipping capacity; this needs ${units}.`);
-  if (fee > 0 && !carrier) problems.push('A fee needs a carrier.');
-  if (fee > 0 && feePayer === carrier) problems.push('The carrier cannot pay its own fee.');
+  if (rate === null && fee > 0 && !carrier) problems.push('A fee needs a carrier.');
+  if (rate === null && fee > 0 && feePayer === carrier) problems.push('The carrier cannot pay its own fee.');
   const myFee = fee > 0 && feePayer === me.id ? fee : 0;
   if (give.capital + myFee > me.available.capital) problems.push('Not enough free capital for this trade and fee.');
 
@@ -695,10 +801,10 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
               </select>
             </label>
             <label>
-              Carrier fee
-              <Stepper value={fee} onChange={setFee} label="fee" disabled={!carrier} />
+              {rate !== null ? 'Surcharge' : 'Carrier fee'}
+              <Stepper value={extraFee} onChange={setFee} step={rate ?? 1} label={rate !== null ? 'surcharge' : 'fee'} disabled={rate !== null ? units === 0 : !carrier} />
             </label>
-            {fee > 0 && (
+            {payerShown && (
               <label>
                 Paid by
                 <select value={feePayer} onChange={(e) => setFeePayer(e.target.value as NationId)}>
@@ -708,6 +814,8 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
               </label>
             )}
           </div>
+          {rate !== null && units > 0 && <FeeQuote rate={rate} units={units} extra={extraFee} payer={feePayer} me={me.id} carrier={carrier || null} cp={cp || null} />}
+          {cp && !empty && <TradePreview me={me} give={give} receive={receive} myFee={myFee} />}
           <p className="muted small">
             {auto && !carrier && units > 0 ? `Uses ${units} unit${units === 1 ? '' : 's'} of shipping: the nation sending goods carries what it can, the other side the rest. Name a third nation (with a fee) only if you both run out.` : `Uses ${units} unit${units === 1 ? '' : 's'} of the carrier's capacity.`} Nothing is reserved until every party{third ? ' and the carrier' : ''} accepts; then it locks and is delivered when this phase ends. Incoming goods can't be pledged
             this phase.
@@ -839,7 +947,7 @@ function HarborCard({ h, p, me, send }: { h: HarborId; p: Projection; me: OwnNat
           <div className="form-row">
             <label>
               {TIER_LABEL[tier]}
-              {terms.exclusive ? <Stepper value={amount} min={terms.minBid!} max={Math.max(terms.minBid!, free)} onChange={setAmount} label="bid" /> : <b className="fixed">{terms.price}</b>}
+              {terms.exclusive ? <Stepper value={amount} min={terms.minBid!} max={Math.max(terms.minBid!, free)} onChange={setAmount} step={S.capitalUnit} label="bid" /> : <b className="fixed">{terms.price}</b>}
             </label>
             {terms.exclusive && !slotOpen && <Notice kind="warn">The exclusive slot is taken beyond this round.</Notice>}
             <ActionButton
@@ -966,11 +1074,11 @@ function DomesticTab({ p, me, send, token, onDraft }: { p: Projection; me: OwnNa
                   </td>
                   <td>
                     {k === 'grain' ? (
-                      <small className="muted">below: 2 grain → 1 capital</small>
+                      <small className="muted">below: {S.grainMarket.grainPerSale} grain → {S.grainMarket.capitalPerSale} capital</small>
                     ) : (
                       <>
                         <Stepper value={Math.min(sellLots[k], lotMax(k))} max={lotMax(k)} onChange={(v) => setSellLots({ ...sellLots, [k]: v })} label={`sell ${k} lots`} disabled={!live} />{' '}
-                        <small className="muted">lots of {market.sellLot[k]} → 1 capital each</small>
+                        <small className="muted">lots of {market.sellLot[k]} → {market.lotPrice} capital each</small>
                       </>
                     )}
                   </td>
@@ -989,7 +1097,7 @@ function DomesticTab({ p, me, send, token, onDraft }: { p: Projection; me: OwnNa
             Factories to run
             <Stepper value={runF} max={maxF} onChange={setFactories} label="factories" disabled={!live} />
             <small className="muted">
-              each: 1 iron + 1 fuel → 5 capital · inputs for {maxF} of {me.assets.factory}
+              each: 1 iron + 1 fuel → {S.factory.capital} capital · inputs for {maxF} of {me.assets.factory}
             </small>
           </label>
         </div>
@@ -997,7 +1105,7 @@ function DomesticTab({ p, me, send, token, onDraft }: { p: Projection; me: OwnNa
           <label>
             Grain pairs to sell
             <Stepper value={Math.min(pairs, maxPairs)} max={maxPairs} onChange={setPairs} label="grain pairs" disabled={!live} />
-            <small className="muted">2 grain → 1 capital · population eats {Math.min(2, grainHeld)} first (+1 capital each)</small>
+            <small className="muted">{S.grainMarket.grainPerSale} grain → {S.grainMarket.capitalPerSale} capital · population eats {Math.min(2, grainHeld)} first (+{S.food.capitalPerGrain} capital each)</small>
           </label>
         </div>
       </Panel>
@@ -1307,9 +1415,13 @@ const BUILD_EFFECT: Record<BuildKind, string> = {
   farm: '+2 grain a round',
   mine: '+2 iron a round',
   well: '+2 fuel a round',
-  factory: 'turns 1 iron + 1 fuel into 5 capital',
+  get factory() {
+    return `turns 1 iron + 1 fuel into ${S.factory.capital} capital`;
+  },
   merchant: '+2 shipping capacity',
-  group: '+1 task group (1 upkeep at home)',
+  get group() {
+    return `+1 task group (${S.military.homeUpkeep} capital upkeep a round at home)`;
+  },
 };
 
 // ---------------- News and final ----------------

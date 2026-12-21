@@ -1,5 +1,6 @@
 /** Phase 4, Military fuel and investment orders (F§4.4, F§6, F§8, B7, B12, B13). */
-import { BUILD_KINDS, MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { BUILD_KINDS } from '../scenario/meridian-strait.v0_1.js';
+import { S } from '../scenario/active.js';
 import { available, investmentCost, militaryFuel } from './reservations.js';
 import type { BuildKind, GroupAssignment, HarborId, InvestmentOrders, MilitaryOrders, NationId } from './types.js';
 import { Ctx, fail, isHarbor, NATION_IDS, privateTo, PUBLIC, requireNonNegInt } from './util.js';

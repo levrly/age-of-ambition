@@ -1,5 +1,5 @@
 import { HARBOR_IDS, NATION_IDS, RESOURCES } from '../scenario/meridian-strait.v0_1.js';
-import type { Game, GameEvent, Goods, NationId, RoundLedger, Stock, StockKey, Visibility } from './types.js';
+import type { Game, GameEvent, Goods, NationId, RoundLedger, Stock, StockKey, Trade, Visibility } from './types.js';
 
 export const STOCK_KEYS: StockKey[] = ['capital', 'grain', 'iron', 'fuel'];
 
@@ -112,4 +112,25 @@ export const PUBLIC: Visibility = { scope: 'PUBLIC' };
 export const FACILITATOR: Visibility = { scope: 'FACILITATOR' };
 export function privateTo(...to: NationId[]): Visibility {
   return { scope: 'PRIVATE', to: [...new Set(to)] };
+}
+
+/**
+ * Where a trade's carrier fee goes: to each nation that carries its goods, split by the units it carries (the
+ * first carrier, the sender, takes any remainder). A share carried by the payer itself stays with the payer.
+ * An automatic-shipping trade that has not locked yet has no carriers, so nothing is listed.
+ */
+export function feeTransfers(t: Pick<Trade, 'fee' | 'feePayer' | 'carrier' | 'carriage' | 'units'>): { to: NationId; amount: number }[] {
+  if (!t.fee || !t.feePayer) return [];
+  const shares = t.carrier ? [{ nation: t.carrier, units: t.units }] : (t.carriage ?? []);
+  if (!shares.length) return [];
+  const amounts = shares.map((c, i) => (i === 0 ? 0 : Math.floor((t.fee * c.units) / t.units)));
+  amounts[0] = t.fee - amounts.reduce((a, b) => a + b, 0);
+  return shares.map((c, i) => ({ to: c.nation, amount: amounts[i]! })).filter((x) => x.to !== t.feePayer && x.amount > 0);
+}
+
+/** Capital the payer hands to carriers: the fee, less any share it carries itself (the whole fee until carriers are known). */
+export function feePaid(t: Pick<Trade, 'fee' | 'feePayer' | 'carrier' | 'carriage' | 'units'>): number {
+  if (!t.fee || !t.feePayer) return 0;
+  if (!t.carrier && !t.carriage) return t.fee;
+  return feeTransfers(t).reduce((a, x) => a + x.amount, 0);
 }

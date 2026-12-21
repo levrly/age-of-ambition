@@ -1,4 +1,4 @@
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S, withScenario } from '../scenario/active.js';
 import { reserved, reservedCapacity } from './reservations.js';
 import type { Game } from './types.js';
 import { HARBOR_IDS, InvariantError, NATION_IDS, STOCK_KEYS } from './util.js';
@@ -7,7 +7,7 @@ import { HARBOR_IDS, InvariantError, NATION_IDS, STOCK_KEYS } from './util.js';
  * Runs after every applied command and every phase step (S4).
  * A failure is an engine bug and throws InvariantError.
  */
-export function assertInvariants(game: Game): void {
+function assertInvariants_(game: Game): void {
   const problems: string[] = [];
   if (!Number.isInteger(game.round) || game.round < 1 || game.round > S.rounds) problems.push(`round out of range: ${game.round}`);
 
@@ -53,4 +53,10 @@ export function assertInvariants(game: Game): void {
   if (game.result && game.phase !== 'FINAL') problems.push('result set before FINAL');
 
   if (problems.length) throw new InvariantError(`Invariant violation (round ${game.round} ${game.phase}):\n- ${problems.join('\n- ')}`);
+}
+
+
+/** assertInvariants, run under the scenario of the game's ruleset. */
+export function assertInvariants(...args: Parameters<typeof assertInvariants_>): ReturnType<typeof assertInvariants_> {
+  return withScenario(args[0].scenarioVersion, () => assertInvariants_(...args));
 }

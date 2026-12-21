@@ -4,7 +4,7 @@
  * no score, so replays and fingerprints are unaffected. Losing bids and private trades are revealed here on
  * purpose: by FINAL every secret is open (the objectives are revealed at the same moment).
  */
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S, withScenario } from '../scenario/active.js';
 import type { Game, GameEvent, HarborId, NationId, Stock } from './types.js';
 import { NATION_IDS } from './util.js';
 
@@ -80,7 +80,7 @@ export function momentText(e: GameEvent): string | null {
   }
 }
 
-export function buildStory(g: Game): GameStory {
+function buildStory_(g: Game): GameStory {
   const zero = () => Object.fromEntries(NATION_IDS.map((n) => [n, 0])) as Record<NationId, number>;
 
   const rounds: StoryRound[] = g.history.map((h) => {
@@ -181,4 +181,10 @@ export function buildStory(g: Game): GameStory {
   else highlights.push({ title: 'Peace held', text: 'Nobody attacked a harbor all game.' });
 
   return { rounds, partners, strangers, rivalries, highlights };
+}
+
+
+/** buildStory, run under the scenario of the game's ruleset. */
+export function buildStory(...args: Parameters<typeof buildStory_>): ReturnType<typeof buildStory_> {
+  return withScenario(args[0].scenarioVersion, () => buildStory_(...args));
 }

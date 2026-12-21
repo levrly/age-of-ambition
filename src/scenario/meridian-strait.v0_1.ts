@@ -61,6 +61,8 @@ function deepFreeze<T>(o: T): T {
 export const MERIDIAN_STRAIT_V0_1 = deepFreeze({
   version: 'meridian-strait/0.1+defaults/0.1',
   rounds: 5,
+  /** Capital in this table is counted in whole units of this size (v0.3 counts in hundreds). */
+  capitalUnit: 1,
 
   // F§2 nation table
   nations: {
@@ -146,4 +148,4 @@ export const MERIDIAN_STRAIT_V0_1 = deepFreeze({
   },
 });
 
-export type Scenario = typeof MERIDIAN_STRAIT_V0_1;
+export type Scenario = Omit<typeof MERIDIAN_STRAIT_V0_1, 'version'> & { version: string };

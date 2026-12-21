@@ -1,5 +1,5 @@
 /** Phase 3, Domestic operations (F§3, F§4.3, F§8, D5, D8, B5, B6, B12). */
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S } from '../scenario/active.js';
 import { rulesOf } from '../scenario/rulesets.js';
 import { harborBenefit } from './briefing.js';
 import { available } from './reservations.js';
@@ -145,9 +145,9 @@ export function closeDomestic(ctx: Ctx): void {
       for (const k of ['iron', 'fuel'] as const) {
         const lots = orders.marketSellLots?.[k] ?? 0;
         inv[k] -= lots * market.sellLot[k];
-        inv.capital += lots;
+        inv.capital += lots * market.lotPrice;
         L.market.sold[k] = lots * market.sellLot[k];
-        L.market.saleRevenue += lots;
+        L.market.saleRevenue += lots * market.lotPrice;
       }
       if (L.market.saleRevenue > 0) {
         ctx.emit('MARKET_SOLD', privateTo(n), { nation: n, sold: { ...L.market.sold }, revenue: L.market.saleRevenue }, [

@@ -4,7 +4,7 @@
  * orders, requests, objectives and exact scores are never serialized before the final reveal.
  * The facilitator receives the full state (facilitator-authorized information).
  */
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S, withScenario } from '../scenario/active.js';
 import { closeDomestic, submitDomesticOrders } from './domestic.js';
 import { nationOutlook, type Outlook } from './outlook.js';
 import { buildStory, type GameStory } from './story.js';
@@ -114,7 +114,7 @@ export function visibleTo(e: GameEvent, viewer: Viewer): boolean {
   return false;
 }
 
-export function projectFor(game: Game, viewer: Viewer): Projection {
+function projectFor_(game: Game, viewer: Viewer): Projection {
   const g = structuredClone(game);
   const standings = g.history.filter((h) => h.standings).map((h) => ({ round: h.round, labels: h.standings! }));
   const base: Projection = {
@@ -189,7 +189,7 @@ export interface DomesticPreview {
  * Exact phase-3 outcome for one nation under draft orders, computed by running the real
  * closing step on a copy. Only that nation's results are returned.
  */
-export function previewDomestic(game: Game, nation: NationId, orders: DomesticOrders): DomesticPreview {
+function previewDomestic_(game: Game, nation: NationId, orders: DomesticOrders): DomesticPreview {
   if (game.phase !== 'DOMESTIC') return { ok: false, code: 'WRONG_PHASE', message: 'Preview is only available in DOMESTIC' };
   const g = structuredClone(game);
   const ctx = new Ctx(g);
@@ -208,3 +208,14 @@ export function previewDomestic(game: Game, nation: NationId, orders: DomesticOr
 }
 
 export const SCENARIO = S;
+
+
+/** projectFor, run under the scenario of the game's ruleset. */
+export function projectFor(...args: Parameters<typeof projectFor_>): ReturnType<typeof projectFor_> {
+  return withScenario(args[0].scenarioVersion, () => projectFor_(...args));
+}
+
+/** previewDomestic, run under the scenario of the game's ruleset. */
+export function previewDomestic(...args: Parameters<typeof previewDomestic_>): ReturnType<typeof previewDomestic_> {
+  return withScenario(args[0].scenarioVersion, () => previewDomestic_(...args));
+}

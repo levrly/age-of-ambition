@@ -8,7 +8,8 @@ import { useState, type ReactElement } from 'react';
 import type { OwnNationView, Projection } from '../engine/projection.js';
 import { attackCheck, harborOptions, rightTiming } from '../engine/analyst.js';
 import type { NationId, Stock, Tier } from '../engine/types.js';
-import { MERIDIAN_STRAIT_V0_1 as S, type HarborId, type Resource } from '../scenario/meridian-strait.v0_1.js';
+import { type HarborId, type Resource } from '../scenario/meridian-strait.v0_1.js';
+import { S } from '../scenario/active.js';
 import anchorUrl from './assets/anchor.svg';
 import capitalUrl from './assets/capital.svg';
 import factoryUrl from './assets/factory.svg';
@@ -378,8 +379,8 @@ export function HarborCard({ p, me, h, send, goTo, onClose }: { p: Projection; m
     action:
       !bidBlock && send ? (
         <span className="bid">
-          <button className="btn ghost small" disabled={bid <= minBid} onClick={() => setBid(bid - 1)}>−</button>
-          <button className="btn ghost small" disabled={bid >= cap} onClick={() => setBid(bid + 1)}>+</button>
+          <button className="btn ghost small" disabled={bid <= minBid} onClick={() => setBid(Math.max(minBid, bid - S.capitalUnit))}>−</button>
+          <button className="btn ghost small" disabled={bid >= cap} onClick={() => setBid(Math.min(cap, bid + S.capitalUnit))}>+</button>
           <button className="btn primary small" onClick={() => request(bidTier, bid)}>{standing ? 'Replace with bid' : 'Bid'}</button>
         </span>
       ) : null,

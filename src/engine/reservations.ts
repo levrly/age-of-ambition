@@ -3,9 +3,9 @@
  * open trades, standing harbor requests and pending orders, so a reservation
  * can never drift from what is actually committed (D1, D2; G2).
  */
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S } from '../scenario/active.js';
 import type { Game, InvestmentOrders, MilitaryOrders, NationId, Stock } from './types.js';
-import { addInto, zeroStock } from './util.js';
+import { addInto, feePaid, zeroStock } from './util.js';
 
 export interface ReservationOptions {
   /** Exclude this nation's military orders (used when they are being replaced). */
@@ -45,7 +45,7 @@ export function reserved(game: Game, n: NationId, opts: ReservationOptions = {})
     if (t.status !== 'LOCKED') continue;
     const out = t.outbound[n];
     if (out) addInto(r, out);
-    if (t.feePayer === n) r.capital += t.fee;
+    if (t.feePayer === n) r.capital += feePaid(t);
   }
   for (const q of game.harborRequests) {
     if (q.status === 'STANDING' && q.nation === n && q.harbor !== opts.excludeRequestHarbor) r.capital += q.amount;

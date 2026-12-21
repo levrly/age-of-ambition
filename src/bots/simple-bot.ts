@@ -6,7 +6,9 @@
  * an ordinary command that the engine validates under the same rules as a human's. It is meant to fill
  * empty seats and to drive automated campaigns that look for dead ends, not to play well.
  */
-import { MERIDIAN_STRAIT_V0_1 as S, type NationId, type Resource } from '../scenario/meridian-strait.v0_1.js';
+import { feePaid, feeTransfers } from '../engine/util.js';
+import { type NationId, type Resource } from '../scenario/meridian-strait.v0_1.js';
+import { S, withScenario } from '../scenario/active.js';
 import { rulesFor } from '../scenario/rulesets.js';
 import type { Projection } from '../engine/projection.js';
 import type { CommandBody, GroupAssignment, InvestmentOrders, ProposeTradePayload, Stock, Trade } from '../engine/types.js';
@@ -40,6 +42,8 @@ export interface BotDecision {
 }
 
 const GOODS = ['grain', 'iron', 'fuel'] as const;
+/** Capital is counted in units of this size (100 in v0.3): the bot's thresholds scale with it. */
+const C = () => S.capitalUnit;
 const NATIONS = ['IRON', 'MERIDIAN', 'CONTINENTAL', 'AZHAR'] as const;
 const PRODUCER: Record<Resource, 'farms' | 'mines' | 'wells'> = { grain: 'farms', iron: 'mines', fuel: 'wells' };
 
@@ -78,13 +82,13 @@ function competitiveHarbor(p: Projection, r: () => number): CommandBody | null {
     h.rights.some((x) => x.holder === m.id && (x.status === 'ACTIVE' || x.status === 'SCHEDULED') && x.endRound >= rb);
   const open = Object.values(p.harbors).filter((h) => h.control === 'NEUTRAL' && !covers(h));
   if (!open.length) return null;
-  const reserve = m.groups.length * S.military.homeUpkeep + 3;
+  const reserve = m.groups.length * S.military.homeUpkeep + 3 * C();
   const spend = m.available.capital - reserve;
   const h = open[Math.floor(r() * open.length)]!;
   if (slotOpen(p, h)) {
     for (const tier of ['PRIMARY', 'PREFERENTIAL'] as const) {
       const min = S.tiers[tier].minBid!;
-      if (spend >= min) return { type: 'SUBMIT_HARBOR_REQUEST', payload: { harbor: h.id, tier, amount: Math.min(spend, min + 1) } };
+      if (spend >= min) return { type: 'SUBMIT_HARBOR_REQUEST', payload: { harbor: h.id, tier, amount: Math.min(spend, min + C()) } };
     }
   }
   const held = h.rights.some((x) => x.holder === m.id && (x.status === 'ACTIVE' || x.status === 'SCHEDULED') && x.endRound >= p.round + 1 && S.tiers[x.tier].rank >= S.tiers.SECURED.rank);
@@ -106,8 +110,8 @@ function expected(p: Projection): Stock {
     if (t.status !== 'LOCKED' || !t.parties.includes(m.id)) continue;
     const other = t.parties[0] === m.id ? t.parties[1] : t.parties[0];
     for (const k of ['capital', ...GOODS] as const) s[k] += (t.outbound[other]![k] ?? 0) - (t.outbound[m.id]![k] ?? 0);
-    if (t.feePayer === m.id) s.capital -= t.fee;
-    if (t.carrier === m.id) s.capital += t.fee;
+    if (t.feePayer === m.id) s.capital -= feePaid(t);
+    s.capital += feeTransfers(t).filter((x) => x.to === m.id).reduce((a, x) => a + x.amount, 0);
   }
   return s;
 }
@@ -133,9 +137,9 @@ function keep(p: Projection, good: Resource): number {
 /** Rough value of one unit to this bot, in capital. */
 function unitValue(p: Projection, s: Stock, good: Resource): number {
   const n = needs(p, s);
-  if (n[good] > 0) return good === 'grain' ? S.food.capitalPerGrain : 3;
-  if (good === 'iron' && s.iron < keep(p, 'iron')) return 1.5;
-  return good === 'grain' ? 0.5 : 0.4;
+  if (n[good] > 0) return good === 'grain' ? S.food.capitalPerGrain : 3 * C();
+  if (good === 'iron' && s.iron < keep(p, 'iron')) return 1.5 * C();
+  return (good === 'grain' ? 0.5 : 0.4) * C();
 }
 
 function tradeValue(p: Projection, t: Trade): { value: number; reason: string } {
@@ -145,14 +149,14 @@ function tradeValue(p: Projection, t: Trade): { value: number; reason: string } 
   if (!t.parties.includes(m.id)) {
     // Asked to carry for others.
     if (m.shipping.available < t.units) return { value: -1, reason: 'no free shipping' };
-    return { value: t.fee, reason: t.fee > 0 ? 'carrier fee' : 'carrying for free' };
+    return { value: t.fee, reason: t.fee > 0 ? 'carrier fee' : 'carrying for free' }; // a non-party carrier is paid the whole fee
   }
   const give = t.outbound[m.id]!;
   const get = t.outbound[other]!;
   for (const k of ['capital', ...GOODS] as const) {
     if (give[k] > m.available[k]) return { value: -99, reason: `not enough ${k}` };
   }
-  let v = get.capital - give.capital - (t.feePayer === m.id ? t.fee : 0);
+  let v = get.capital - give.capital - (t.feePayer === m.id ? feePaid(t) : 0) + feeTransfers(t).filter((x) => x.to === m.id).reduce((a, x) => a + x.amount, 0);
   for (const g of GOODS) {
     // Value each unit at the margin: the first fuel a dry factory gets is worth more than the fifth.
     for (let i = 0; i < get[g]; i++) v += unitValue(p, { ...s, [g]: s[g] + i }, g);
@@ -180,11 +184,16 @@ function proposeTrades(p: Projection, pers: Personality, r: () => number, humans
   const partners = (good: Resource) =>
     NATIONS.filter((x) => x !== m.id && humansOrBots.includes(x) && S.nations[x][PRODUCER[good]] > 0);
   const carrierFor = (cp: NationId, units: number): Partial<ProposeTradePayload> => {
+    // v0.3: the proposing bot pays the standard carrier fee on its own offers.
+    if (rules.carrierFee !== null) return units > 0 ? { fee: feeFor(units), feePayer: m.id } : {};
     if (rules.autoShipping) return {};
     if (m.shipping.available >= units) return { carrier: m.id };
     return { carrier: cp };
   };
-  let cash = m.available.capital - 3; // keep something back for upkeep
+  let cash = m.available.capital - 3 * C(); // keep something back for upkeep
+  // v0.3: the standard carrier fee this bot pays on its own offers (0 under earlier rules).
+  const feeFor = (units: number) => (rules.carrierFee ?? 0) * units;
+  const canPayFee = (units: number) => rules.carrierFee === null || cash >= feeFor(units);
   // Buy what the factories lack.
   for (const good of ['fuel', 'iron'] as const) {
     if (n[good] <= 0 || out.length + open.length >= 2) continue;
@@ -194,11 +203,12 @@ function proposeTrades(p: Projection, pers: Personality, r: () => number, humans
     const qty = Math.min(n[good], 3);
     // Pay with a spare good the partner lacks, or with capital.
     const spare = GOODS.find((g) => g !== good && s[g] - keep(p, g) >= qty && S.nations[cp][PRODUCER[g]] === 0);
-    if (spare) {
+    if (spare && canPayFee(qty * 2)) {
+      cash -= feeFor(qty * 2);
       out.push({ type: 'PROPOSE_TRADE', payload: { counterparty: cp, give: { [spare]: qty }, receive: { [good]: qty }, ...carrierFor(cp, qty * 2) } });
-    } else if (cash >= qty * pers.unitPrice) {
-      cash -= qty * pers.unitPrice;
-      out.push({ type: 'PROPOSE_TRADE', payload: { counterparty: cp, give: { capital: qty * pers.unitPrice }, receive: { [good]: qty }, ...carrierFor(cp, qty) } });
+    } else if (!spare && cash >= qty * pers.unitPrice * C() + feeFor(qty)) {
+      cash -= qty * pers.unitPrice * C() + feeFor(qty);
+      out.push({ type: 'PROPOSE_TRADE', payload: { counterparty: cp, give: { capital: qty * pers.unitPrice * C() }, receive: { [good]: qty }, ...carrierFor(cp, qty) } });
     }
   }
   // Offer spare goods to nations that run factories.
@@ -210,7 +220,9 @@ function proposeTrades(p: Projection, pers: Personality, r: () => number, humans
       if (!buyers.length) continue;
       const cp = buyers[Math.floor(r() * buyers.length)]!;
       const qty = Math.min(spare, 3);
-      out.push({ type: 'PROPOSE_TRADE', payload: { counterparty: cp, give: { [good]: qty }, receive: { capital: qty * pers.unitPrice }, ...carrierFor(cp, qty) } });
+      if (!canPayFee(qty)) break;
+      cash -= feeFor(qty);
+      out.push({ type: 'PROPOSE_TRADE', payload: { counterparty: cp, give: { [good]: qty }, receive: { capital: qty * pers.unitPrice * C() }, ...carrierFor(cp, qty) } });
       break;
     }
   }
@@ -219,10 +231,10 @@ function proposeTrades(p: Projection, pers: Personality, r: () => number, humans
     const spareGrain = s.grain - keep(p, 'grain');
     if (out.length + open.length < 2 && spareGrain >= 2) {
       const buyers = NATIONS.filter((x) => x !== m.id && humansOrBots.includes(x) && S.nations[x].farms === 0);
-      if (buyers.length) {
+      const qty = Math.min(spareGrain, 3);
+      if (buyers.length && canPayFee(qty)) {
         const cp = buyers[Math.floor(r() * buyers.length)]!;
-        const qty = Math.min(spareGrain, 3);
-        out.push({ type: 'PROPOSE_TRADE', payload: { counterparty: cp, give: { grain: qty }, receive: { capital: qty }, ...carrierFor(cp, qty) } });
+        out.push({ type: 'PROPOSE_TRADE', payload: { counterparty: cp, give: { grain: qty }, receive: { capital: qty * C() }, ...carrierFor(cp, qty) } });
       }
     }
     const h = competitiveHarbor(p, r);
@@ -231,7 +243,7 @@ function proposeTrades(p: Projection, pers: Personality, r: () => number, humans
   }
   // Harbor access for points.
   const holds = Object.values(p.harbors).some((h) => h.rights.some((x) => x.holder === m.id && (x.status === 'ACTIVE' || x.status === 'SCHEDULED') && x.endRound > p.round));
-  if (!holds && p.round < S.rounds && r() < pers.harborAppetite && m.available.capital >= 9 && !m.harborRequests.some((q) => q.status === 'STANDING')) {
+  if (!holds && p.round < S.rounds && r() < pers.harborAppetite && m.available.capital >= 9 * C() && !m.harborRequests.some((q) => q.status === 'STANDING')) {
     const neutral = Object.values(p.harbors).filter((h) => h.control === 'NEUTRAL');
     if (neutral.length) {
       const h = neutral[Math.floor(r() * neutral.length)]!;
@@ -261,7 +273,7 @@ function domestic(p: Projection): CommandBody {
   const rules = rulesFor(p.scenarioVersion);
   const s = { ...m.inventory };
   const f = m.assets.factory;
-  const upkeepReserve = m.groups.length * S.military.foreignUpkeep + 2;
+  const upkeepReserve = m.groups.length * S.military.foreignUpkeep + 2 * C();
   const marketBuy = { grain: 0, iron: 0, fuel: 0 };
   let cash = s.capital;
   if (rules.market) {
@@ -276,7 +288,7 @@ function domestic(p: Projection): CommandBody {
       if (cost === 0) continue;
       // One missing input: +2 capital. Both: -1 capital but +4 points of used infrastructure, worth it in scored rounds.
       const scored = (S.scoring.sustainedRounds as readonly number[]).includes(p.round);
-      const worth = needI + needF === 1 || scored || cash - cost >= 12;
+      const worth = needI + needF === 1 || scored || cash - cost >= 12 * C();
       if (!worth || cash - cost < upkeepReserve) break;
       marketBuy.iron += needI;
       marketBuy.fuel += needF;
@@ -310,10 +322,10 @@ function orders(p: Projection, pers: Personality, r: () => number): CommandBody[
   const home = active.filter((g) => g.location === 'HOME');
   const abroad = active.filter((g) => g.location !== 'HOME');
   const upkeepNext = home.length * S.military.homeUpkeep + abroad.length * S.military.foreignUpkeep;
-  if (abroad.length && av.capital < upkeepNext + 2) for (const g of abroad) assignments[g.id] = 'WITHDRAW';
+  if (abroad.length && av.capital < upkeepNext + 2 * C()) for (const g of abroad) assignments[g.id] = 'WITHDRAW';
   const need = S.neutralDefense + 1;
   const attackRoll = pers.competitive ? p.round <= S.rounds - 1 : r() < pers.aggression;
-  if (!last && p.round >= 2 && attackRoll && home.length >= need && av.fuel >= need && av.capital >= 8) {
+  if (!last && p.round >= 2 && attackRoll && home.length >= need && av.fuel >= need && av.capital >= 8 * C()) {
     const targets = Object.values(p.harbors).filter((h) => h.control === 'NEUTRAL' || (h.control !== m.id && p.nations[h.control].groups[h.id] < need));
     if (targets.length) {
       const h = targets[Math.floor(r() * targets.length)]!;
@@ -324,7 +336,7 @@ function orders(p: Projection, pers: Personality, r: () => number): CommandBody[
   if (Object.keys(assignments).length) out.push({ type: 'SUBMIT_MILITARY_ORDERS', payload: { assignments } });
   // Investment: one build a round, never in the last round (it would never activate).
   if (!last) {
-    const reserve = upkeepNext + 3;
+    const reserve = upkeepNext + 3 * C();
     const can = (k: keyof typeof S.investments) => av.capital - S.investments[k].capital >= reserve && av.iron >= S.investments[k].iron;
     const producesInput = S.nations[m.id].mines + S.nations[m.id].wells > 0;
     let pick: keyof typeof S.investments | null = null;
@@ -349,7 +361,7 @@ function orders(p: Projection, pers: Personality, r: () => number): CommandBody[
  * The bot's commands for one step of the current phase.
  * `players` lists the nations that are in the game (human or bot), so a bot never trades with an empty seat.
  */
-export function botDecide(p: Projection, step: BotStep, pers: Personality, seed: number, players: readonly NationId[] = NATIONS): BotDecision {
+function botDecide_(p: Projection, step: BotStep, pers: Personality, seed: number, players: readonly NationId[] = NATIONS): BotDecision {
   const r = rng(seed * 31 + p.round * 997 + NATIONS.indexOf(me(p).id) * 13 + step.length);
   switch (step) {
     case 'propose':
@@ -361,4 +373,10 @@ export function botDecide(p: Projection, step: BotStep, pers: Personality, seed:
     case 'orders':
       return p.phase === 'ORDERS' ? { commands: orders(p, pers, r), declines: [] } : { commands: [], declines: [] };
   }
+}
+
+
+/** botDecide, run under the scenario of the game's ruleset. */
+export function botDecide(...args: Parameters<typeof botDecide_>): ReturnType<typeof botDecide_> {
+  return withScenario(args[0].scenarioVersion, () => botDecide_(...args));
 }

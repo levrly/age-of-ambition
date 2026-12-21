@@ -5,7 +5,8 @@
  * Every answer lists its sources. With learning mode on, an answer may add one suggested move with its reasoning;
  * with it off, the Analyst gives facts only. Suggestions use the same information as the facts: nothing hidden.
  */
-import { MERIDIAN_STRAIT_V0_1 as S, type HarborId, type Resource } from '../scenario/meridian-strait.v0_1.js';
+import { type HarborId, type Resource } from '../scenario/meridian-strait.v0_1.js';
+import { S, withScenario } from '../scenario/active.js';
 import { rulesFor } from '../scenario/rulesets.js';
 import { producersOf } from './outlook.js';
 import type { OwnNationView, Projection } from './projection.js';
@@ -77,7 +78,7 @@ export interface HarborOption {
 }
 
 /** The request options at one harbor for this seat, with the reason each is unavailable. */
-export function harborOptions(p: Projection, h: HarborId): { options: HarborOption[]; standing: OwnNationView['harborRequests'][number] | null; capital: number } {
+function harborOptions_(p: Projection, h: HarborId): { options: HarborOption[]; standing: OwnNationView['harborRequests'][number] | null; capital: number } {
   const me = p.me;
   const hb = p.harbors[h];
   const occ = hb.control === 'NEUTRAL' ? null : hb.control;
@@ -115,7 +116,7 @@ export interface AttackCheck {
 }
 
 /** What an attack on a harbor needs, from the rules and public armies. */
-export function attackCheck(p: Projection, h: HarborId): AttackCheck {
+function attackCheck_(p: Projection, h: HarborId): AttackCheck {
   const me = p.me;
   const hb = p.harbors[h];
   const occ = hb.control === 'NEUTRAL' ? null : hb.control;
@@ -170,7 +171,7 @@ export function lastFinishedRound(p: Projection): number | null {
  * Each change to this nation's stock in a finished round, grouped by cause, from the events this seat can see.
  * The changes add up exactly to the round's end stock minus its start (tested for every nation and round).
  */
-export function explainRound(p: Projection, round: number) {
+function explainRound_(p: Projection, round: number) {
   const me = p.me!;
   const rec = me.history.find((x) => x.round === round);
   if (!rec) return null;
@@ -190,7 +191,7 @@ export function explainRound(p: Projection, round: number) {
   return { round, start: rec.ledger.start, end: rec.endStock, items, net, income: rec.netOperatingIncome };
 }
 
-export function scriptedAnswer(p: Projection, id: ScriptedId, learning: boolean): ScriptedAnswer {
+function scriptedAnswer_(p: Projection, id: ScriptedId, learning: boolean): ScriptedAnswer {
   const q = SCRIPTED_QUESTIONS.find((x) => x.id === id)!.question;
   const me = p.me;
   if (!me) return { id, question: q, lines: ['The Analyst answers for a seated player.'], suggestion: null, sources: [] };
@@ -305,4 +306,25 @@ export function scriptedAnswer(p: Projection, id: ScriptedId, learning: boolean)
       return out(moments.length ? [`Round ${r}:`, ...moments] : [`Nothing public happened in round ${r}: no trades settled, no rights granted and no fighting.`], ['public events'], opportunities[0]?.text ?? null);
     }
   }
+}
+
+
+/** harborOptions, run under the scenario of the game's ruleset. */
+export function harborOptions(...args: Parameters<typeof harborOptions_>): ReturnType<typeof harborOptions_> {
+  return withScenario(args[0].scenarioVersion, () => harborOptions_(...args));
+}
+
+/** attackCheck, run under the scenario of the game's ruleset. */
+export function attackCheck(...args: Parameters<typeof attackCheck_>): ReturnType<typeof attackCheck_> {
+  return withScenario(args[0].scenarioVersion, () => attackCheck_(...args));
+}
+
+/** explainRound, run under the scenario of the game's ruleset. */
+export function explainRound(...args: Parameters<typeof explainRound_>): ReturnType<typeof explainRound_> {
+  return withScenario(args[0].scenarioVersion, () => explainRound_(...args));
+}
+
+/** scriptedAnswer, run under the scenario of the game's ruleset. */
+export function scriptedAnswer(...args: Parameters<typeof scriptedAnswer_>): ReturnType<typeof scriptedAnswer_> {
+  return withScenario(args[0].scenarioVersion, () => scriptedAnswer_(...args));
 }

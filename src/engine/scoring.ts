@@ -1,5 +1,5 @@
 /** National Power scoring (F§9, D6, B4, B11, N1). Pure functions over recorded round data. */
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S } from '../scenario/active.js';
 import type { FinalResult, Game, HarborId, NationId, NationRoundRecord, NationScore, RoundLedger, RoundRecord } from './types.js';
 import { HARBOR_IDS, NATION_IDS, RESOURCES } from './util.js';
 

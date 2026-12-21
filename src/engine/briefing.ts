@@ -1,5 +1,5 @@
 /** Phase 1, Briefing & raw production (F§4.1). Runs on entry to BRIEFING. */
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S } from '../scenario/active.js';
 import type { Game, HarborId, NationId } from './types.js';
 import { Ctx, emptyLedger, HARBOR_IDS, NATION_IDS, PUBLIC, privateTo } from './util.js';
 

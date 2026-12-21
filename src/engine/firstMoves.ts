@@ -5,7 +5,8 @@
  * table and the rule numbers. A prompt never states a rival's stockpile, shortage or plans, and each one says
  * where its information comes from, so it can be checked (and so a later "intelligence" source can be added).
  */
-import { MERIDIAN_STRAIT_V0_1 as S, NATION_IDS, type NationId, type Resource } from '../scenario/meridian-strait.v0_1.js';
+import { NATION_IDS, type NationId, type Resource } from '../scenario/meridian-strait.v0_1.js';
+import { S, withScenario } from '../scenario/active.js';
 import { rulesFor } from '../scenario/rulesets.js';
 import type { Projection } from './projection.js';
 
@@ -28,7 +29,7 @@ const PRODUCER: Record<Resource, 'farms' | 'mines' | 'wells'> = { grain: 'farms'
 const name = (n: NationId) => S.nations[n].name;
 const list = (xs: NationId[]) => (xs.length <= 1 ? xs.map(name).join('') : `${xs.slice(0, -1).map(name).join(', ')} and ${name(xs[xs.length - 1]!)}`);
 
-export function firstMoves(p: Projection): FirstMove[] {
+function firstMoves_(p: Projection): FirstMove[] {
   const me = p.me;
   if (!me) return [];
   const rules = rulesFor(p.scenarioVersion);
@@ -92,7 +93,7 @@ export function firstMoves(p: Projection): FirstMove[] {
   if (best) {
     const buyers = NATION_IDS.filter((x) => x !== me.id && S.nations[x][PRODUCER[best.g]] === 0 && (best.g === 'grain' || S.nations[x].factories > 0));
     const one = buyers.length === 1;
-    const marketLine = best.g === 'grain' ? `${S.grainMarket.capitalPerSale} capital for ${S.grainMarket.grainPerSale} grain` : rules.market ? `1 capital for ${rules.market.sellLot[best.g]} ${best.g}` : '';
+    const marketLine = best.g === 'grain' ? `${S.grainMarket.capitalPerSale} capital for ${S.grainMarket.grainPerSale} grain` : rules.market ? `${rules.market.lotPrice} capital for ${rules.market.sellLot[best.g]} ${best.g}` : '';
     out.push({
       title: `Sell your ${best.n} spare ${best.g}`,
       text: `After ${best.g === 'grain' ? 'feeding your people' : factories > 0 ? 'your own factories' : best.g === 'iron' ? 'keeping iron for a factory' : 'your own needs'}, you have ${best.n} ${best.g} to spare. ${buyers.length ? `${list(buyers)} produce${one ? 's' : ''} no ${best.g}${best.g === 'grain' ? '' : ` but run${one ? 's' : ''} factories`}, so ${one ? 'it is a likely buyer' : 'they are likely buyers'}.` : ''}`,
@@ -117,4 +118,10 @@ export function firstMoves(p: Projection): FirstMove[] {
   });
 
   return [...economic, ...out];
+}
+
+
+/** firstMoves, run under the scenario of the game's ruleset. */
+export function firstMoves(...args: Parameters<typeof firstMoves_>): ReturnType<typeof firstMoves_> {
+  return withScenario(args[0].scenarioVersion, () => firstMoves_(...args));
 }

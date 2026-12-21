@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { OwnNationView, Projection } from '../engine/projection.js';
 import type { NationId } from '../engine/types.js';
 import type { RoomView, Stage } from '../server/protocol.js';
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S } from '../scenario/active.js';
 import { rulesFor } from '../scenario/rulesets.js';
 import { api } from './api.js';
 import { ClockFace, Notice, Panel, SHORT } from './ui.js';

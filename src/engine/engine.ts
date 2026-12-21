@@ -2,7 +2,7 @@
  * Deterministic headless engine for Meridian Strait.
  * `apply` never mutates its input: it works on a structured clone and returns a new Game.
  */
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S, withScenario } from '../scenario/active.js';
 import { OBJECTIVES_V0_1 } from '../scenario/meridian-strait.v0_1.objectives.js';
 import { RULES_V0_1_VERSION, rulesFor } from '../scenario/rulesets.js';
 import { runBriefing } from './briefing.js';
@@ -34,7 +34,7 @@ const PLAYER_COMMANDS: Record<string, Phase> = {
  * A new game at round 1, with the round-1 briefing (activation, capacity, production) already run.
  * `version` picks the ruleset (src/scenario/rulesets.ts); v0.1 is the default and is unchanged.
  */
-export function createGame(version: string = RULES_V0_1_VERSION): Game {
+function createGame_(version: string = RULES_V0_1_VERSION): Game {
   const rules = rulesFor(version);
   const nations = {} as Record<NationId, Nation>;
   for (const n of NATION_IDS) {
@@ -185,7 +185,7 @@ function dispatch(ctx: Ctx, cmd: Command): void {
  * On a rule violation, the returned game is the input plus a single facilitator-visible
  * COMMAND_REJECTED journal entry; no other state changes.
  */
-export function apply(game: Game, cmd: Command): ApplyResult {
+function apply_(game: Game, cmd: Command): ApplyResult {
   const reject = (code: string, message: string): ApplyResult => {
     const g = structuredClone(game);
     new Ctx(g).emit('COMMAND_REJECTED', FACILITATOR, { commandId: cmd.id, actor: cmd.actor, type: cmd.type, code, message });
@@ -209,4 +209,15 @@ export function apply(game: Game, cmd: Command): ApplyResult {
   next.seenCommandIds.push(cmd.id);
   assertInvariants(next); // S4: after every mutation
   return { ok: true, game: next, events: ctx.events };
+}
+
+
+/** createGame, run under the scenario of the game's ruleset. */
+export function createGame(...args: Parameters<typeof createGame_>): ReturnType<typeof createGame_> {
+  return withScenario((args[0] ?? RULES_V0_1_VERSION), () => createGame_(...args));
+}
+
+/** apply, run under the scenario of the game's ruleset. */
+export function apply(...args: Parameters<typeof apply_>): ReturnType<typeof apply_> {
+  return withScenario(args[0].scenarioVersion, () => apply_(...args));
 }

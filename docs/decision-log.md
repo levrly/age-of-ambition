@@ -289,3 +289,25 @@ Decided by Justin on December 20, 2026. The design chat and the Manus brief "Get
   and replayed like any saved game.
 - **Group games cannot be rewound.** The control and the endpoint exist only in solo games.
 - Unsaved orders on screen are named in the confirmation before going back.
+
+## Ruleset v0.3: capital in hundreds and a standard carrier fee (December 20, 2026): rule change, approved
+
+Justin approved both on December 20, 2026 ("Yes, both"). v0.1 and v0.2 are unchanged, and their fixtures and
+fingerprints still pass. New solo games and new rooms use v0.3; saved games keep the ruleset they started with.
+
+- **Capital ×100.** Every capital amount is multiplied by 100: starting capital (1,000; Meridian 1,400), build costs,
+  factory output (500), food and grain sales, market prices (grain 200, iron and fuel 300, a lot sells for 100),
+  harbor prices and minimum bids, commerce, upkeep, occupation and repairs. The capital-to-points rates are divided to
+  match, so the same wealth scores the same points. Over 40 bot games (seeds 1–20, Steady and Competitive), the average
+  score was 52.2 in v0.2 and 50.7 in v0.3; trade volume is similar.
+- **Standard carrier fee, 25 a unit (provisional).** Every trade that ships goods pays at least 25 capital per unit of
+  goods. Capital is not cargo. The carrier may ask more (a surcharge on top). The trade names which of the two sides
+  pays. The rate comes from the map-first UI pack and can be changed.
+- **Who receives it.** The fee goes to whoever carries the goods: a named carrier, or under automatic shipping the
+  sender first and then the receiver, split by units (the sender takes any rounding remainder). A share the payer
+  carries on its own ships stays with it: paying yourself moves nothing. No capital is created or destroyed.
+- **Old saves.** Each game records its ruleset, and the engine runs every game under its own numbers, so a v0.2 game
+  replays exactly as before.
+- **Open:** splitting the fee between the two sides (one payer only for now), and whether bots should propose fewer
+  trades they can't complete (their refused acceptances rose from 88 to about 200 in the same 40 games; those offers
+  simply lapse).

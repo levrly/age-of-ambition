@@ -1,5 +1,5 @@
 /** Phase 5, Resolution & record (F§4.5, F§8, D3, D4, D5, B7–B11, N1). Runs on entry to RESOLUTION. */
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S } from '../scenario/active.js';
 import { broadStandings, buildRoundRecord } from './scoring.js';
 import type { HarborId, NationId } from './types.js';
 import { Ctx, HARBOR_IDS, NATION_IDS, PUBLIC } from './util.js';

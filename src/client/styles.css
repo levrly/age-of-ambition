@@ -2296,3 +2296,41 @@ input {
   transform: none;
   max-width: min(560px, 45vw);
 }
+
+/* ---------- trade: carrier fee quote and offer preview ---------- */
+.fee-quote {
+  border: 1px solid var(--line, #c9b98f);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  background: #fffaf0;
+  display: grid;
+  gap: 4px;
+}
+.fee-row {
+  display: grid;
+  grid-template-columns: 110px 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+}
+.fee-row.total {
+  border-top: 1px solid var(--line, #c9b98f);
+  padding-top: 4px;
+}
+.trade-preview {
+  margin: 8px 0;
+  border: 1px dashed var(--ink);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.preview-tag {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: #7a5b1c;
+  margin-bottom: 4px;
+}
+.trade-preview td.short {
+  color: #a3301e;
+  font-weight: 700;
+}

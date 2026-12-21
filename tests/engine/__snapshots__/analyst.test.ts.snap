@@ -15,11 +15,11 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
         "Nothing: after this round's agreed trades you have what your people and factories need.",
       ],
       "q": "What am I short of?",
-      "suggestion": "You have 1 spare grain. Iron Republic may want grain; the market pays 1 capital for 2 grain.",
+      "suggestion": "You have 1 spare grain. Iron Republic may want grain; the market pays 100 capital for 2 grain.",
     },
     {
       "lines": [
-        "You have no factory. A factory costs 5 capital and 2 iron, works from the next round, and turns 1 iron and 1 fuel into 5 capital each round.",
+        "You have no factory. A factory costs 500 capital and 2 iron, works from the next round, and turns 1 iron and 1 fuel into 500 capital each round.",
       ],
       "q": "Can my factories run?",
       "suggestion": null,
@@ -27,9 +27,9 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
     {
       "lines": [
         "Maravia: neutral.",
-        "  You can request ordinary 1, secured 3, concession bids from 3 (primary from 6) capital, but none of these reach a scored round.",
+        "  You can request ordinary 100, secured 300, concession bids from 300 (primary from 600) capital, but none of these reach a scored round.",
         "Estoria: neutral.",
-        "  You can request ordinary 1, secured 3, concession bids from 3 (primary from 6) capital, but none of these reach a scored round.",
+        "  You can request ordinary 100, secured 300, concession bids from 300 (primary from 600) capital, but none of these reach a scored round.",
         "Harbor points count only in rounds 4 and 5, up to 20 per harbor.",
       ],
       "q": "What are my harbor options?",
@@ -39,7 +39,7 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
       "lines": [
         "Maravia: defence 1, so you need 2 task groups and 2 fuel. Needs 2 task groups at home (you have 1).",
         "Estoria: defence 1, so you need 2 task groups and 2 fuel. Needs 2 task groups at home (you have 1).",
-        "An attack is planned in the Orders phase and resolved at the end of the round. Groups abroad cost 2 capital each a round, and holding a captured harbor costs 2 capital a round.",
+        "An attack is planned in the Orders phase and resolved at the end of the round. Groups abroad cost 200 capital each a round, and holding a captured harbor costs 200 capital a round.",
         "Rivals may move groups in the same round, and their orders are private.",
       ],
       "q": "Can I attack a harbor?",
@@ -50,7 +50,7 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
         "No round has finished yet. Trades, harbor rights and any fighting will be listed here after round 1.",
       ],
       "q": "What happened last round?",
-      "suggestion": "You have 1 spare grain. Iron Republic may want grain; the market pays 1 capital for 2 grain.",
+      "suggestion": "You have 1 spare grain. Iron Republic may want grain; the market pays 100 capital for 2 grain.",
     },
   ],
   "CONTINENTAL": [
@@ -66,21 +66,21 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
         "Nothing: after this round's agreed trades you have what your people and factories need.",
       ],
       "q": "What am I short of?",
-      "suggestion": "You have 3 spare grain. Iron Republic may want grain; the market pays 1 capital for 2 grain.",
+      "suggestion": "You have 3 spare grain. Iron Republic may want grain; the market pays 100 capital for 2 grain.",
     },
     {
       "lines": [
-        "You have no factory. A factory costs 5 capital and 2 iron, works from the next round, and turns 1 iron and 1 fuel into 5 capital each round.",
+        "You have no factory. A factory costs 500 capital and 2 iron, works from the next round, and turns 1 iron and 1 fuel into 500 capital each round.",
       ],
       "q": "Can my factories run?",
-      "suggestion": "You can afford a factory now (5 capital, 2 iron). Order it in the Orders phase; it pays 5 capital a round for each iron and fuel you feed it.",
+      "suggestion": "You can afford a factory now (500 capital, 2 iron). Order it in the Orders phase; it pays 500 capital a round for each iron and fuel you feed it.",
     },
     {
       "lines": [
         "Maravia: neutral.",
-        "  You can request ordinary 1, secured 3, concession bids from 3 (primary from 6) capital, but none of these reach a scored round.",
+        "  You can request ordinary 100, secured 300, concession bids from 300 (primary from 600) capital, but none of these reach a scored round.",
         "Estoria: neutral.",
-        "  You can request ordinary 1, secured 3, concession bids from 3 (primary from 6) capital, but none of these reach a scored round.",
+        "  You can request ordinary 100, secured 300, concession bids from 300 (primary from 600) capital, but none of these reach a scored round.",
         "Harbor points count only in rounds 4 and 5, up to 20 per harbor.",
       ],
       "q": "What are my harbor options?",
@@ -90,7 +90,7 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
       "lines": [
         "Maravia: defence 1, so you need 2 task groups and 2 fuel. Needs 2 task groups at home (you have 1).",
         "Estoria: defence 1, so you need 2 task groups and 2 fuel. Needs 2 task groups at home (you have 1).",
-        "An attack is planned in the Orders phase and resolved at the end of the round. Groups abroad cost 2 capital each a round, and holding a captured harbor costs 2 capital a round.",
+        "An attack is planned in the Orders phase and resolved at the end of the round. Groups abroad cost 200 capital each a round, and holding a captured harbor costs 200 capital a round.",
         "Rivals may move groups in the same round, and their orders are private.",
       ],
       "q": "Can I attack a harbor?",
@@ -101,7 +101,7 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
         "No round has finished yet. Trades, harbor rights and any fighting will be listed here after round 1.",
       ],
       "q": "What happened last round?",
-      "suggestion": "You have 3 spare grain. Iron Republic may want grain; the market pays 1 capital for 2 grain.",
+      "suggestion": "You have 3 spare grain. Iron Republic may want grain; the market pays 100 capital for 2 grain.",
     },
   ],
   "IRON": [
@@ -114,14 +114,14 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
     },
     {
       "lines": [
-        "1 grain (need 2, have 1): to feed your people (1 capital per grain). Meridian, Continental and Azhar started with grain production. The market sells grain at 2 capital each.",
+        "1 grain (need 2, have 1): to feed your people (100 capital per grain). Meridian, Continental and Azhar started with grain production. The market sells grain at 200 capital each.",
       ],
       "q": "What am I short of?",
-      "suggestion": "Offer Meridian a trade for 1 grain now: a trade usually costs less than the market (2 capital each), and it is delivered when Negotiate ends.",
+      "suggestion": "Offer Meridian a trade for 1 grain now: a trade usually costs less than the market (200 capital each), and it is delivered when Negotiate ends.",
     },
     {
       "lines": [
-        "You have 1 factory. Each needs 1 iron and 1 fuel to make 5 capital.",
+        "You have 1 factory. Each needs 1 iron and 1 fuel to make 500 capital.",
         "After this round's agreed trades you will have 5 iron and 1 fuel, enough to run 1 of 1.",
       ],
       "q": "Can my factories run?",
@@ -130,9 +130,9 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
     {
       "lines": [
         "Maravia: neutral.",
-        "  You can request ordinary 1, secured 3, concession bids from 3 (primary from 6) capital, but none of these reach a scored round.",
+        "  You can request ordinary 100, secured 300, concession bids from 300 (primary from 600) capital, but none of these reach a scored round.",
         "Estoria: neutral.",
-        "  You can request ordinary 1, secured 3, concession bids from 3 (primary from 6) capital, but none of these reach a scored round.",
+        "  You can request ordinary 100, secured 300, concession bids from 300 (primary from 600) capital, but none of these reach a scored round.",
         "Harbor points count only in rounds 4 and 5, up to 20 per harbor.",
       ],
       "q": "What are my harbor options?",
@@ -142,7 +142,7 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
       "lines": [
         "Maravia: defence 1, so you need 2 task groups and 2 fuel. Needs 2 task groups at home (you have 1).",
         "Estoria: defence 1, so you need 2 task groups and 2 fuel. Needs 2 task groups at home (you have 1).",
-        "An attack is planned in the Orders phase and resolved at the end of the round. Groups abroad cost 2 capital each a round, and holding a captured harbor costs 2 capital a round.",
+        "An attack is planned in the Orders phase and resolved at the end of the round. Groups abroad cost 200 capital each a round, and holding a captured harbor costs 200 capital a round.",
         "Rivals may move groups in the same round, and their orders are private.",
       ],
       "q": "Can I attack a harbor?",
@@ -153,7 +153,7 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
         "No round has finished yet. Trades, harbor rights and any fighting will be listed here after round 1.",
       ],
       "q": "What happened last round?",
-      "suggestion": "You have 4 spare iron. Meridian Commonwealth may want iron; the market pays 1 capital for 3 iron.",
+      "suggestion": "You have 4 spare iron. Meridian Commonwealth may want iron; the market pays 100 capital for 3 iron.",
     },
   ],
   "MERIDIAN": [
@@ -166,28 +166,28 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
     },
     {
       "lines": [
-        "1 iron (need 2, have 1): to run all 2 of your factories. Iron and Continental started with iron production. The market sells iron at 3 capital each.",
-        "1 fuel (need 2, have 1): to run all 2 of your factories. Azhar started with fuel production. The market sells fuel at 3 capital each.",
+        "1 iron (need 2, have 1): to run all 2 of your factories. Iron and Continental started with iron production. The market sells iron at 300 capital each.",
+        "1 fuel (need 2, have 1): to run all 2 of your factories. Azhar started with fuel production. The market sells fuel at 300 capital each.",
       ],
       "q": "What am I short of?",
-      "suggestion": "Offer Iron a trade for 1 iron now: a trade usually costs less than the market (3 capital each), and it is delivered when Negotiate ends.",
+      "suggestion": "Offer Iron a trade for 1 iron now: a trade usually costs less than the market (300 capital each), and it is delivered when Negotiate ends.",
     },
     {
       "lines": [
-        "You have 2 factories. Each needs 1 iron and 1 fuel to make 5 capital.",
+        "You have 2 factories. Each needs 1 iron and 1 fuel to make 500 capital.",
         "After this round's agreed trades you will have 1 iron and 1 fuel, enough to run 1 of 2.",
-        "To run them all you need 1 more iron. At the market that costs 3 capital.",
-        "To run them all you need 1 more fuel. At the market that costs 3 capital.",
+        "To run them all you need 1 more iron. At the market that costs 300 capital.",
+        "To run them all you need 1 more fuel. At the market that costs 300 capital.",
       ],
       "q": "Can my factories run?",
-      "suggestion": "Each extra factory run earns 5 capital; buying its iron at the market costs 3, so even the market pays (+2 each). A trade with Iron or Continental may cost less.",
+      "suggestion": "Each extra factory run earns 500 capital; buying its iron at the market costs 300, so even the market pays (+200 each). A trade with Iron or Continental may cost less.",
     },
     {
       "lines": [
         "Maravia: neutral.",
-        "  You can request ordinary 1, secured 3, concession bids from 3 (primary from 6) capital, but none of these reach a scored round.",
+        "  You can request ordinary 100, secured 300, concession bids from 300 (primary from 600) capital, but none of these reach a scored round.",
         "Estoria: neutral.",
-        "  You can request ordinary 1, secured 3, concession bids from 3 (primary from 6) capital, but none of these reach a scored round.",
+        "  You can request ordinary 100, secured 300, concession bids from 300 (primary from 600) capital, but none of these reach a scored round.",
         "Harbor points count only in rounds 4 and 5, up to 20 per harbor.",
       ],
       "q": "What are my harbor options?",
@@ -197,7 +197,7 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
       "lines": [
         "Maravia: defence 1, so you need 2 task groups and 2 fuel. Needs 2 task groups at home (you have 1).",
         "Estoria: defence 1, so you need 2 task groups and 2 fuel. Needs 2 task groups at home (you have 1).",
-        "An attack is planned in the Orders phase and resolved at the end of the round. Groups abroad cost 2 capital each a round, and holding a captured harbor costs 2 capital a round.",
+        "An attack is planned in the Orders phase and resolved at the end of the round. Groups abroad cost 200 capital each a round, and holding a captured harbor costs 200 capital a round.",
         "Rivals may move groups in the same round, and their orders are private.",
       ],
       "q": "Can I attack a harbor?",
@@ -208,7 +208,7 @@ exports[`World Analyst scripted answers > round-one answers for each nation (sna
         "No round has finished yet. Trades, harbor rights and any fighting will be listed here after round 1.",
       ],
       "q": "What happened last round?",
-      "suggestion": "Iron Republic or Continental Union produce iron: 1 more runs 1 more factory (+5 each).",
+      "suggestion": "Iron Republic or Continental Union produce iron: 1 more runs 1 more factory (+500 each).",
     },
   ],
 }

@@ -3,14 +3,14 @@
  * economic opportunities for ONE nation. It reads only that nation's own state, public harbor facts and
  * the public scenario table, so it can be sent to that seat without revealing any rival's information.
  */
-import { MERIDIAN_STRAIT_V0_1 as S } from '../scenario/meridian-strait.v0_1.js';
+import { S, withScenario } from '../scenario/active.js';
 import { rulesOf } from '../scenario/rulesets.js';
 import { harborBenefit } from './briefing.js';
 import { closeDomestic } from './domestic.js';
 import { available } from './reservations.js';
 import { incomePoints, militaryPoints, netOperatingIncome, reservesPoints, scoreFromInputs } from './scoring.js';
 import type { Game, NationId, Resource, RoundLedger, Stock } from './types.js';
-import { Ctx, HARBOR_IDS, NATION_IDS, RESOURCES } from './util.js';
+import { Ctx, feePaid, feeTransfers, HARBOR_IDS, NATION_IDS, RESOURCES } from './util.js';
 
 export interface PowerParts {
   round: number;
@@ -98,24 +98,17 @@ function afterTrades(g: Game, n: NationId): { stock: Stock; tradeCapital: number
   if (g.phase !== 'BRIEFING' && g.phase !== 'DIPLOMACY') return { stock: s, tradeCapital };
   for (const t of g.trades) {
     if (t.status !== 'LOCKED') continue;
-    // A carrier that is not a party still earns its fee.
-    if (!t.parties.includes(n)) {
-      if (t.carrier === n) {
-        s.capital += t.fee;
-        tradeCapital += t.fee;
-      }
-      continue;
-    }
+    // Carriers earn their share of the fee, parties or not.
+    const earned = feeTransfers(t).filter((x) => x.to === n).reduce((a, x) => a + x.amount, 0);
+    s.capital += earned;
+    tradeCapital += earned;
+    if (!t.parties.includes(n)) continue;
     const other = t.parties[0] === n ? t.parties[1] : t.parties[0];
     for (const k of ['capital', ...RESOURCES] as const) s[k] += (t.outbound[other]![k] ?? 0) - (t.outbound[n]![k] ?? 0);
     tradeCapital += (t.outbound[other]!.capital ?? 0) - (t.outbound[n]!.capital ?? 0);
     if (t.feePayer === n) {
-      s.capital -= t.fee;
-      tradeCapital -= t.fee;
-    }
-    if (t.carrier === n) {
-      s.capital += t.fee;
-      tradeCapital += t.fee;
+      s.capital -= feePaid(t);
+      tradeCapital -= feePaid(t);
     }
   }
   return { stock: s, tradeCapital };
@@ -145,7 +138,7 @@ function ordersPhaseIncome(g: Game, n: NationId): Outlook['projectedIncome'] {
   return { lines: ledgerLines(L), total: netOperatingIncome(L), basis: g.domesticOrders[n] ? 'saved' : 'default' };
 }
 
-export function nationOutlook(g: Game, n: NationId): Outlook {
+function nationOutlook_(g: Game, n: NationId): Outlook {
   const rules = rulesOf(g);
   const nation = g.nations[n];
   const { stock, tradeCapital } = afterTrades(g, n);
@@ -187,7 +180,7 @@ export function nationOutlook(g: Game, n: NationId): Outlook {
       const need = factories * S.factory[good];
       if (stock[good] < need) shortages.push({ good, need, have: stock[good], why: `to run all ${factories} of your factories` });
     }
-    if (stock.grain < S.food.demand) shortages.push({ good: 'grain', need: S.food.demand, have: stock.grain, why: 'to feed your people (1 capital per grain)' });
+    if (stock.grain < S.food.demand) shortages.push({ good: 'grain', need: S.food.demand, have: stock.grain, why: `to feed your people (${S.food.capitalPerGrain} capital per grain)` });
   }
 
   // Opportunities.
@@ -214,10 +207,10 @@ export function nationOutlook(g: Game, n: NationId): Outlook {
     const line = buyers.length ? `${list(buyers)} may want ${good}` : '';
     const sell = rules.market
       ? good === 'grain'
-        ? `the market pays 1 capital for 2 grain`
-        : `the market pays 1 capital for ${rules.market.sellLot[good]} ${good}`
+        ? `the market pays ${S.grainMarket.capitalPerSale} capital for ${S.grainMarket.grainPerSale} grain`
+        : `the market pays ${rules.market.lotPrice} capital for ${rules.market.sellLot[good]} ${good}`
       : good === 'grain'
-        ? `the market pays 1 capital for 2 grain`
+        ? `the market pays ${S.grainMarket.capitalPerSale} capital for ${S.grainMarket.grainPerSale} grain`
         : '';
     ops.push({ kind: line ? 'trade-sell' : 'market-sell', text: `You have ${spare} spare ${good}. ${[line, sell].filter(Boolean).join('; ')}.` });
   }
@@ -236,4 +229,10 @@ export function nationOutlook(g: Game, n: NationId): Outlook {
   }
 
   return { provisional: lastPower(g, n), final: ownFinal(g, n), projectedIncome, expectedStock: stock, shortages, opportunities: g.phase === 'FINAL' ? [] : ops };
+}
+
+
+/** nationOutlook, run under the scenario of the game's ruleset. */
+export function nationOutlook(...args: Parameters<typeof nationOutlook_>): ReturnType<typeof nationOutlook_> {
+  return withScenario(args[0].scenarioVersion, () => nationOutlook_(...args));
 }

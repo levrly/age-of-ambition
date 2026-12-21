@@ -2,7 +2,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Phase, Stock } from '../engine/types.js';
 import type { Clock } from '../server/protocol.js';
-import { MERIDIAN_STRAIT_V0_1 as S, type HarborId, type NationId } from '../scenario/meridian-strait.v0_1.js';
+import { type HarborId, type NationId } from '../scenario/meridian-strait.v0_1.js';
+import { S } from '../scenario/active.js';
 
 export const NATIONS: NationId[] = ['IRON', 'MERIDIAN', 'CONTINENTAL', 'AZHAR'];
 export const HARBORS: HarborId[] = ['MARAVIA', 'ESTORIA'];
@@ -58,11 +59,11 @@ export function StockLine({ s, hideZero, signed }: { s: Partial<Stock>; hideZero
   );
 }
 
-export function Stepper({ value, onChange, min = 0, max, label, disabled }: { value: number; onChange: (v: number) => void; min?: number; max?: number; label?: string; disabled?: boolean }) {
+export function Stepper({ value, onChange, min = 0, max, label, disabled, step = 1 }: { value: number; onChange: (v: number) => void; min?: number; max?: number; label?: string; disabled?: boolean; /** What − and + change it by (typing any amount still works). */ step?: number }) {
   const clamp = (v: number) => Math.max(min, max === undefined ? v : Math.min(max, v));
   return (
     <span className="stepper" aria-label={label}>
-      <button type="button" disabled={disabled || value <= min} onClick={() => onChange(clamp(value - 1))} aria-label={`less ${label ?? ''}`}>
+      <button type="button" disabled={disabled || value <= min} onClick={() => onChange(clamp(value - step))} aria-label={`less ${label ?? ''}`}>
         −
       </button>
       <input
@@ -75,7 +76,7 @@ export function Stepper({ value, onChange, min = 0, max, label, disabled }: { va
           onChange(clamp(v));
         }}
       />
-      <button type="button" disabled={disabled || (max !== undefined && value >= max)} onClick={() => onChange(clamp(value + 1))} aria-label={`more ${label ?? ''}`}>
+      <button type="button" disabled={disabled || (max !== undefined && value >= max)} onClick={() => onChange(clamp(value + step))} aria-label={`more ${label ?? ''}`}>
         +
       </button>
     </span>

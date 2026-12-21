@@ -1,4 +1,5 @@
 /** Facilitator console: full state, phase control, pause, clock, seats, ledger, rejections, journal, export. */
+import { setScenario } from '../scenario/active.js';
 import { useState } from 'react';
 import type { Game, NationId } from '../engine/types.js';
 import type { RoomView } from '../server/protocol.js';
@@ -27,6 +28,7 @@ function missing(game: Game, kind: 'domestic' | 'military' | 'investment', submi
 
 export function FacilitatorView({ session, view, send, serverNow, offline, onLeave }: { session: Extract<Session, { kind: 'facilitator' }>; view: RoomView; send: Send; serverNow: () => number; offline: boolean; onLeave: () => void }) {
   const p = view.projection;
+  setScenario(p.scenarioVersion); // the numbers below follow this game's ruleset
   const g = p.facilitator!.game;
   const sub = p.facilitator!.submissions;
   const admin = view.admin!;
