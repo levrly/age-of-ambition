@@ -351,6 +351,11 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
         {flow ? <StageTrack round={p.round} stage={flow.stage} /> : <PhaseTrack round={p.round} phase={p.phase} />}
         {!flow && <ClockFace clock={view.clock} serverNow={serverNow} />}
         <div className="seatmeta">
+          {flow && boardView === 'classic' && (
+            <button className="btn primary small" onClick={() => setBoardView('atlas')}>
+              Full-screen map
+            </button>
+          )}
           <HowToPlayButton rules={p.scenarioVersion} />
           {solo ? (
             <>
@@ -403,7 +408,7 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
         <section className="board-row">
           <div className="board-switch" role="group" aria-label="Board view">
             <button className={`btn small ${boardView === 'atlas' ? 'primary' : 'ghost'}`} onClick={() => setBoardView('atlas')}>
-              Atlas
+              Full-screen map
             </button>
             <button className={`btn small ${boardView === 'classic' ? 'primary' : 'ghost'}`} onClick={() => setBoardView('classic')}>
               Strait board
