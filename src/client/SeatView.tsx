@@ -9,14 +9,16 @@ import { rulesFor } from '../scenario/rulesets.js';
 import { api, type CommandOutcome, type Session } from './api.js';
 import { Board } from './Board.js';
 import { DraftBaseline, matching, schedule, type Keyed } from './drafts.js';
+import { feeTransfers } from '../engine/util.js';
 import { FlowBar, FlowWhatNow, harborWindow, OutlookPanel, StageTrack } from './Flow.js';
-import { HowToPlayButton, WhatNow } from './Guide.js';
+import { HowToPlay, HowToPlayButton, WhatNow } from './Guide.js';
 import { StoryPanels } from './Story.js';
 import { FirstMovesPanel, FlagMoment, RewindControl } from './Solo.js';
 import { BoardMap } from './BoardMap.js';
 import { Atlas } from './Atlas.js';
 import { AnalystPanel } from './Analyst.js';
 import { Newspaper } from './Newspaper.js';
+import { Receipt, signed, useConfirmedChanges } from './Delivery.js';
 import {
   ActionButton, addStock, ClockFace, COLOR, harborName, HARBORS, NationChip, NATIONS, nationName, Notice, Panel, PHASE_LABEL, PhaseTrack,
   RES_GLYPH, RES_LABEL, SHORT, Stepper, STOCK_KEYS, StockLine, TIER_LABEL,
@@ -35,6 +37,15 @@ function useOutcome() {
   const show = (r: CommandOutcome, okText: string) => setMsg(r.accepted ? { kind: 'ok', text: okText } : { kind: 'err', text: r.message ?? r.code ?? 'Rejected' });
   return { msg, show, clear: () => setMsg(null) };
 }
+
+/** One line on what the current stage is for, shown under the stage track. */
+const OBJECTIVE: Record<string, string> = {
+  LOBBY: 'Waiting for the game to start',
+  NEGOTIATE: 'Trade, and bid for harbor rights',
+  ORDERS: 'Run factories, build, move your army',
+  RESULTS: 'See what happened, then go on',
+  FINAL: 'The game is over',
+};
 
 type Win = 'guide' | 'position' | 'analyst' | 'news' | 'nation' | 'trade' | 'harbors' | 'orders' | 'final';
 
@@ -74,6 +85,33 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
     setPaperOpen(true);
   }, [p.round, p.phase, session.token]);
   useEffect(() => setWin((w) => (w === null || w === 'guide' ? 'guide' : w)), [p.phase, p.round]);
+  const [helpOpen, setHelpOpen] = useState(false);
+  // The bar's real height (it wraps on small screens): windows and the dock sit just below it.
+  const hudRef = useRef<HTMLElement>(null);
+  const [hudH, setHudH] = useState(60);
+  useEffect(() => {
+    const el = hudRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHudH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  // Count changes the engine confirmed (never drafts): shown beside the HUD counts, plus a receipt after delivery.
+  const changes = useConfirmedChanges(p.events, me.id);
+  // Keyboard: a window's title takes focus when it opens; closing it returns focus to the icon that opened it.
+  const launchers = useRef<Partial<Record<Win, HTMLButtonElement | null>>>({});
+  const winTitle = useRef<HTMLElement>(null);
+  const lastWin = useRef<Win | null>(null);
+  const firstFocus = useRef(true);
+  useEffect(() => {
+    if (win) {
+      if (!firstFocus.current) winTitle.current?.focus();
+      lastWin.current = win;
+    } else if (lastWin.current) {
+      launchers.current[lastWin.current]?.focus();
+    }
+    firstFocus.current = false;
+  }, [win]);
   // A click on a nation on the board opens the trade form with that nation chosen.
   const [tradeWith, setTradeWith] = useState<{ n: NationId; at: number } | null>(null);
   const [boardView, setBoardViewState] = useState<'atlas' | 'classic'>(() => (localStorage.getItem('meridian.board') === 'classic' ? 'classic' : 'atlas'));
@@ -81,6 +119,21 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
     setBoardViewState(v);
     localStorage.setItem('meridian.board', v);
   };
+  // Esc closes the topmost thing: the newspaper, then the open window, then the map card; only then does the map go up a level.
+  const fullScreen = !!flow && boardView === 'atlas';
+  useEffect(() => {
+    if (!fullScreen) return;
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || helpOpen) return;
+      const close = paperOpen ? () => setPaperOpen(false) : win ? () => setWin(null) : mapCard ? () => setMapCard(false) : null;
+      if (!close) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      close();
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, [fullScreen, paperOpen, win, mapCard, helpOpen]);
   // Unsaved Orders-phase changes, so Ready and Close can offer to save them first.
   const [ordersDirty, setOrdersDirty] = useState(false);
   const saveOrdersRef = useRef<(() => Promise<boolean>) | null>(null);
@@ -121,21 +174,34 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
     ];
     const live = (w: Win) => (w === 'trade' || w === 'harbors' || w === 'orders' || w === 'nation' ? active(w) : false);
     const title = dock.find(([w]) => w === win)?.[2] ?? '';
+    // Offers waiting for this player's answer, and Orders changes not yet saved: the bar counts both.
+    const waitingTrades = me.trades.filter((t) => t.round === p.round && t.status === 'PROPOSED' && t.requiredApprovers.includes(me.id) && !t.approvals.includes(me.id)).length;
+    const unsavedOrders = ordersDirty && p.phase === 'DOMESTIC';
+    const alerts = waitingTrades + (unsavedOrders ? 1 : 0);
+    const badge = (w: Win) => (w === 'trade' ? waitingTrades : w === 'orders' && unsavedOrders ? 1 : 0);
     const inv = me.inventory;
     const power = me.outlook?.provisional?.total ?? me.outlook?.final?.total ?? null;
     return (
-      <div className="app seat game" style={{ ['--me' as string]: COLOR[me.id] }}>
+      <div className="app seat game" style={{ ['--me' as string]: COLOR[me.id], ['--hud-h' as string]: `${hudH}px` }}>
         <Atlas p={p} me={me} queuedMilitary={view.seatFlow?.queued.military ?? null} send={send as never} goTo={goTo} tradeWith={tradeWithFn} fullscreen panelOpen={mapCard} onPanel={setMapCard} />
-        <header className="hud">
+        <header className="hud" ref={hudRef}>
           <div className="hud-brand">
             <span className="crest" />
             <b>{me.name}</b>
           </div>
-          <StageTrack round={p.round} stage={flow.stage} />
+          <div className="hud-stage">
+            <StageTrack round={p.round} stage={flow.stage} />
+            <small className="hud-objective">{OBJECTIVE[flow.stage]}</small>
+          </div>
           <ul className="hud-stock" aria-label="Your stock">
             {(['capital', 'grain', 'iron', 'fuel'] as const).map((k) => (
               <li key={k} className={`res-${k}`} title={`${RES_LABEL[k]} you hold`}>
                 {RES_GLYPH[k]} <b>{inv[k]}</b> <small>{RES_LABEL[k]}</small>
+                {changes.flash && changes.flash.delta[k] !== 0 && (
+                  <span key={changes.flash.at} className={`hud-delta ${changes.flash.delta[k] > 0 ? 'up' : 'down'}`} aria-hidden="true">
+                    {signed(changes.flash.delta[k])}
+                  </span>
+                )}
               </li>
             ))}
             <li title="Task groups">
@@ -147,11 +213,19 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
               </li>
             )}
           </ul>
+          {alerts > 0 && (
+            <button className="hud-alert" onClick={() => setWin(waitingTrades ? 'trade' : 'orders')} aria-label={`${alerts} thing${alerts === 1 ? '' : 's'} need you`}>
+              <b>{alerts}</b> need{alerts === 1 ? 's' : ''} you
+              <small>{waitingTrades ? `${waitingTrades} offer${waitingTrades === 1 ? '' : 's'} to answer` : 'unsaved orders'}</small>
+            </button>
+          )}
           <div className="hud-flow">
             <FlowBar view={view} token={session.token} serverNow={serverNow} me={me.id} unsaved={ordersDirty && p.phase === 'DOMESTIC' ? () => saveOrdersRef.current?.() ?? Promise.resolve(true) : null} />
           </div>
           <div className="hud-menu">
-            <HowToPlayButton rules={p.scenarioVersion} />
+            <button className="btn ghost small" onClick={() => setHelpOpen(true)}>
+              How to play
+            </button>
             {solo && <FlagMoment token={session.token} />}
             {solo && p.phase !== 'FINAL' && <RewindControl token={session.token} unsaved={ordersDirty && p.phase === 'DOMESTIC'} />}
             <button className="btn ghost small" title="The older board with panels below it" onClick={() => setBoardView('classic')}>
@@ -174,20 +248,50 @@ export function SeatView({ session, view, send, serverNow, offline, onLeave }: {
           </div>
         </header>
         {paperOpen && <Newspaper p={p} onClose={() => setPaperOpen(false)} />}
+        {changes.receipt && !paperOpen && <Receipt r={changes.receipt} onClose={changes.closeReceipt} />}
+        <div className="sr-only" aria-live="polite">
+          {changes.announce}
+        </div>
         {(view.paused || offline) && <div className={`banner toast ${offline ? 'err' : 'warn'}`}>{offline ? 'Connection lost. Retrying…' : 'The facilitator has paused the game. Actions are on hold.'}</div>}
         <nav className="dock" aria-label="Panels">
           {dock
             .filter(([, , , show]) => show)
             .map(([w, icon, label]) => (
-              <button key={w} className={`dock-btn ${win === w ? 'on' : ''} ${live(w) ? 'live' : ''}`} title={label} aria-pressed={win === w} onClick={() => setWin(win === w ? null : w)}>
-                <span className="dock-icon">{icon}</span>
+              <button
+                key={w}
+                ref={(el) => {
+                  launchers.current[w] = el;
+                }}
+                className={`dock-btn ${win === w ? 'on' : ''} ${live(w) ? 'live' : ''}`}
+                title={label}
+                aria-label={badge(w) ? `${label}, ${w === 'trade' ? `${badge(w)} waiting for you` : 'unsaved changes'}` : label}
+                aria-pressed={win === w}
+                onClick={() => setWin(win === w ? null : w)}
+              >
+                <span className="dock-icon" aria-hidden="true">
+                  {icon}
+                </span>
                 <span className="dock-label">{label}</span>
+                {badge(w) > 0 && (
+                  <span className="dock-badge" aria-hidden="true">
+                    {w === 'trade' ? badge(w) : '!'}
+                  </span>
+                )}
               </button>
             ))}
+          <button className="dock-btn" title="How to play" aria-label="Help: how to play" onClick={() => setHelpOpen(true)}>
+            <span className="dock-icon" aria-hidden="true">
+              ⓘ
+            </span>
+            <span className="dock-label">Help</span>
+          </button>
         </nav>
-        <section className="window win-left" hidden={!win} aria-label={title}>
+        {helpOpen && <HowToPlay rules={p.scenarioVersion} onClose={() => setHelpOpen(false)} />}
+        <section className="window win-left" hidden={!win} aria-labelledby="win-left-title">
           <header className="window-head">
-            <b>{title}</b>
+            <b id="win-left-title" className="window-title" tabIndex={-1} ref={winTitle}>
+              {title}
+            </b>
             <button className="win-x" aria-label="Close" onClick={() => setWin(null)}>
               ✕
             </button>
@@ -527,6 +631,13 @@ const ASSET_PLURAL = { farm: 'farms', mine: 'mines', well: 'oil wells', factory:
 
 // ---------------- Trade ----------------
 
+/** Where a locked trade's fee goes, for every party to read the same way. */
+const feeLine = (t: Trade): string => {
+  if (!t.fee || !t.feePayer || (!t.carrier && !t.carriage)) return '';
+  const to = feeTransfers(t);
+  return to.length ? ` → ${to.map((x) => `${SHORT[x.to]} receives ${x.amount}`).join(', ')}.` : ` → the payer carries it, so nobody is paid.`;
+};
+
 function TradeCard({ t, me, send, live, spare }: { t: Trade; me: NationId; send: Send; live: boolean; spare?: { available: Stock; held: Stock; ship: number } }) {
   const { msg, show } = useOutcome();
   const [a, b] = t.parties;
@@ -555,11 +666,13 @@ function TradeCard({ t, me, send, live, spare }: { t: Trade; me: NationId; send:
             <>
               Carried by {SHORT[t.carrier]} ({t.units} unit{t.units === 1 ? '' : 's'} of capacity)
               {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${SHORT[t.feePayer]}`}
+              {feeLine(t)}
             </>
           ) : t.carriage ? (
             <>
               Shipping: {t.carriage.map((c) => `${SHORT[c.nation]} ${c.units}`).join(', ')} unit{t.units === 1 ? '' : 's'}
               {t.fee > 0 && t.feePayer && `, fee ${t.fee} paid by ${SHORT[t.feePayer]}`}
+              {feeLine(t)}
             </>
           ) : t.autoShip ? (
             <>
@@ -629,10 +742,10 @@ function StockEditor({ value, onChange, max, label }: { value: Stock; onChange: 
             <small className="muted">
               {value[k] > 0 ? (
                 <>
-                  {max[k]} free → <b className="left-after">{max[k] - value[k]} left</b>
+                  free now {max[k]} · <span className="draft-figure">if agreed {max[k] - value[k]}</span>
                 </>
               ) : (
-                `of ${max[k]} free`
+                `free now ${max[k]}`
               )}
             </small>
           )}

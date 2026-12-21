@@ -2438,3 +2438,269 @@ input {
     padding: 0;
   }
 }
+
+/* ---------- map-first refinements: focus, badges, attention, objective ---------- */
+.game :focus-visible {
+  outline: 3px solid #e6c06a;
+  outline-offset: 2px;
+}
+.window-title:focus {
+  outline: none;
+}
+.window-title:focus-visible {
+  outline: 2px solid #e6c06a;
+}
+.dock-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #b3261e;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 20px;
+  border: 2px solid var(--card);
+}
+.hud-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.hud-objective {
+  font-size: 0.72rem;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+.hud-alert {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+  background: #b3261e;
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hud-alert small {
+  opacity: 0.85;
+  font-size: 0.7rem;
+}
+/* HUD controls in a plain sans face for numbers; serif kept for titles. Poppins is used where it is installed. */
+.hud,
+.dock-btn,
+.window-body {
+  font-family: Poppins, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+.hud-stock b {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- confirmed count changes ---------- */
+.hud-stock li {
+  position: relative;
+}
+.hud-delta {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  margin-top: 2px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  animation: hud-delta 6s ease-out forwards;
+}
+.hud-delta.up {
+  background: #2f6b3a;
+  color: #fff;
+}
+.hud-delta.down {
+  background: #a3301e;
+  color: #fff;
+}
+@keyframes hud-delta {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  8%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-delta {
+    animation: none;
+  }
+}
+.receipt {
+  position: absolute;
+  z-index: 22;
+  top: 70px;
+  right: 12px;
+  width: 340px;
+  max-height: calc(100dvh - 160px);
+  overflow-y: auto;
+  background: var(--paper, #faf4e6);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+}
+.receipt ul {
+  margin: 0;
+  padding: 8px 10px 0 26px;
+  font-size: 0.88rem;
+}
+.receipt li {
+  margin-bottom: 6px;
+}
+.receipt-total {
+  margin: 0;
+  padding: 6px 10px 10px;
+  border-top: 1px solid var(--line, #c9b98f);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.receipt {
+  top: auto;
+  bottom: 170px;
+  max-height: calc(100dvh - 260px);
+}
+.draft-figure {
+  font-style: italic;
+  border-bottom: 1px dashed currentColor;
+}
+
+/* ---------- full-screen game: everything starts below the bar's real height ---------- */
+.game .dock,
+.game .win-left,
+.game .win-right {
+  top: calc(var(--hud-h, 60px) + 10px);
+}
+.game .window {
+  max-height: calc(100dvh - var(--hud-h, 60px) - 80px);
+}
+
+/* ---------- phones: slim bar, buttons along the bottom, windows as a sheet ---------- */
+@media (max-width: 640px) {
+  .game .hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    padding: 4px 8px;
+    min-height: 0;
+  }
+  .game .hud-brand {
+    font-size: 0.95rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .game .hud-flow {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+  .game .hud-flow .flowbar-text {
+    display: none;
+  }
+  .game .hud-stage {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+  }
+  .game .hud-objective {
+    display: none;
+  }
+  .game .hud-alert {
+    grid-column: 2;
+    grid-row: 2;
+    padding: 2px 8px;
+  }
+  .game .hud-alert small {
+    display: none;
+  }
+  .game .hud-stock {
+    grid-column: 1 / -1;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .game .hud-stock li {
+    padding: 2px 6px;
+  }
+  .game .hud-stock small {
+    display: none;
+  }
+  .game .hud-menu {
+    grid-column: 1 / -1;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .game .hud-menu .btn {
+    white-space: nowrap;
+    padding: 2px 8px;
+    font-size: 0.75rem;
+  }
+  .game .dock {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    flex-direction: row;
+    gap: 4px;
+    padding: 6px;
+    overflow-x: auto;
+    background: rgba(30, 47, 58, 0.94);
+    scrollbar-width: none;
+  }
+  .game .dock-btn {
+    flex: none;
+    width: 54px;
+  }
+  .game .win-left,
+  .game .atlas.fullscreen .atlas-panel.window {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 68px;
+    width: auto;
+    max-height: calc(100dvh - var(--hud-h, 60px) - 80px);
+    border-radius: 12px 12px 0 0;
+  }
+  .game .atlas.fullscreen .atlas-crumbs {
+    left: 8px;
+    bottom: 76px;
+  }
+  .game .atlas.fullscreen .atlas-chronicle,
+  .game .atlas.fullscreen .atlas-minimap {
+    display: none;
+  }
+  .game .atlas.fullscreen .atlas-zoom {
+    bottom: 76px;
+  }
+  .game .receipt {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    bottom: 76px;
+  }
+}
