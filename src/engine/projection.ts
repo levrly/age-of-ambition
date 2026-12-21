@@ -11,7 +11,7 @@ import { buildStory, type GameStory } from './story.js';
 import { rulesOf } from '../scenario/rulesets.js';
 import { available, availableCapacity, reserved } from './reservations.js';
 import type {
-  AssetCounts, DomesticOrders, FinalResult, Game, GameEvent, HarborId, HarborRight, InvestmentOrders, MilitaryOrders, Nation, NationId,
+  AssetCounts, DomesticOrders, MarketOffer, FinalResult, Game, GameEvent, HarborId, HarborRight, InvestmentOrders, MilitaryOrders, Nation, NationId,
   RoundLedger, RoundRecord, Stock, Trade, HarborRequest,
 } from './types.js';
 import { Ctx, HARBOR_IDS, NATION_IDS, RuleError } from './util.js';
@@ -56,6 +56,8 @@ export interface OwnNationView {
   canBuild: Nation['canBuild'];
   ledger: RoundLedger;
   trades: Trade[];
+  /** v0.6: this round's open-market offers (public). Empty under earlier rulesets. */
+  offers: MarketOffer[];
   harborRequests: HarborRequest[];
   orders: { domestic: DomesticOrders | null; military: MilitaryOrders | null; investment: InvestmentOrders | null };
   history: OwnRoundView[];
@@ -161,6 +163,7 @@ function projectFor_(game: Game, viewer: Viewer): Projection {
     canBuild: n.canBuild,
     ledger: n.ledger,
     trades: g.trades.filter((t) => t.requiredApprovers.includes(viewer)),
+    offers: (g.offers ?? []).filter((o) => o.round === g.round),
     harborRequests: g.harborRequests.filter((q) => q.nation === viewer),
     orders: {
       domestic: g.domesticOrders[viewer] ?? null,

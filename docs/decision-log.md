@@ -344,3 +344,21 @@ buildings are public. Everything else is v0.4.
   orders. Raids are rare among bots because few hold a harbor.
 - v0.1–v0.4 replays and fingerprints are unchanged. New solo games and `scripts/room.ts` default to v0.5.
 - **Open:** whether raids should cost upkeep or fuel, and whether a stronger escort should damage the raiders.
+
+## Ruleset v0.6: an open market (December 20, 2026)
+
+**Decision (Justin, approved in chat):** add an open market, so trading doesn't depend on guessing who has what.
+Everything else is v0.5.
+
+- **Posting.** During Negotiate, a nation posts an offer to everyone: goods for capital, or capital for goods (it must
+  move goods). It must have what it gives when it posts, but nothing is held. At most 3 open offers at a time.
+- **Taking.** The first nation to take an offer makes a trade with the poster, locked at once. The standard carrier fee
+  (25 a unit) is split half each, as in v0.4. If either side can't pay or ship it, the take is refused and the offer
+  stays open. A poster can withdraw an offer; offers nobody takes end with Negotiate.
+- **Computer players** post their biggest spare good at a little under the outside price, and take an offer when it is
+  clearly worth it to them.
+- **Simulation (bots only, not real play).** 80 bot games (seeds 1–20, Steady and Competitive, v0.5 against v0.6):
+  about 230 offers posted and 21–25 taken per 20 games; average score Steady 47.7 → 47.3, Competitive 53.3 → 56.0.
+- Also, with no rule effect: the Trade window's **Who has what** board shows each nation's spare and missing goods
+  each round, from public buildings.
+- v0.1–v0.5 replays and fingerprints are unchanged. New solo games and `scripts/room.ts` default to v0.6.

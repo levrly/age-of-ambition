@@ -173,6 +173,18 @@ export interface MilitaryOrders {
 }
 
 /** v0.5: raids and escorts in force for the deliveries at the end of Negotiate in `round`. */
+/** v0.6: an offer posted to every nation. Taking it makes a locked trade with the poster. */
+export interface MarketOffer {
+  id: string;
+  round: number;
+  by: NationId;
+  give: Stock;
+  want: Stock;
+  status: 'OPEN' | 'TAKEN' | 'WITHDRAWN' | 'LAPSED';
+  takenBy: NationId | null;
+  tradeId: string | null;
+}
+
 export interface SeaOrders {
   round: number;
   raids: { nation: NationId; harbor: HarborId; target: NationId }[];
@@ -251,6 +263,8 @@ export interface Game {
   investmentOrders: Partial<Record<NationId, InvestmentOrders>>;
   /** v0.5 only: raids and escorts for the next deliveries. Absent in earlier rulesets. */
   sea?: SeaOrders;
+  /** v0.6 only: open-market offers. Absent in earlier rulesets. */
+  offers?: MarketOffer[];
   /** Harbors targeted by any attack order in the current round's resolution (B9). */
   contested: HarborId[];
   history: RoundRecord[];
@@ -279,6 +293,9 @@ export type CommandBody =
   | { type: 'VOTE_CANCEL_TRADE'; payload: { tradeId: string } }
   | { type: 'SUBMIT_HARBOR_REQUEST'; payload: { harbor: HarborId; tier: Tier; amount: number } }
   | { type: 'SET_ESCORTS'; payload: { groups: number } }
+  | { type: 'POST_OFFER'; payload: { give: Partial<Stock>; want: Partial<Stock> } }
+  | { type: 'TAKE_OFFER'; payload: { offerId: string } }
+  | { type: 'WITHDRAW_OFFER'; payload: { offerId: string } }
   | { type: 'WITHDRAW_HARBOR_REQUEST'; payload: { harbor: HarborId } }
   | { type: 'SUBMIT_DOMESTIC_ORDERS'; payload: DomesticOrders }
   | { type: 'SUBMIT_MILITARY_ORDERS'; payload: MilitaryOrders }

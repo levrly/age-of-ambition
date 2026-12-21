@@ -443,16 +443,26 @@ export class Room {
     this.clock = secs > 0 && !this.paused ? { running: true, endsAt: this.now() + secs * 1000, remaining: secs } : { running: false, endsAt: null, remaining: secs };
   }
 
+  /** Market offers a computer player tried and failed to take (kept in memory only). */
+  private triedOffers = new Set<string>();
+
   private botStep(n: NationId, step: BotStep) {
     const f = this.flow!;
     const d = botDecide(projectFor(this.game, n), step, personalityFor(f.seed, n, f.solo?.level ?? 'steady'), f.seed, this.players());
+    let acted = 0;
     for (const c of d.commands) {
+      if (c.type === 'TAKE_OFFER' && this.triedOffers.has(`${n}:${c.payload.offerId}`)) continue;
       const r = this.applyAs(n, c.type, 'payload' in c ? c.payload : undefined);
       // A computer player can't see its partner's free shipping or uncommitted goods. When its acceptance is
       // refused, it declines the trade, as a person would, instead of retrying it on every tick.
       if (!r.accepted && c.type === 'ACCEPT_TRADE') this.applyAs(n, 'DECLINE_TRADE', c.payload);
+      // An offer it could not take (its own shipping or the poster's ran short) is not tried again.
+      if (c.type === 'TAKE_OFFER') {
+        if (!r.accepted) this.triedOffers.add(`${n}:${(c.payload as { offerId: string }).offerId}`);
+        else acted++;
+      } else acted++;
     }
-    return d.commands.length;
+    return acted;
   }
 
   /** Let computer players act on what is in front of them now: opening proposals, then answers. */

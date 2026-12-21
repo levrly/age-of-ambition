@@ -6,7 +6,7 @@ import { S, withScenario } from '../scenario/active.js';
 import { OBJECTIVES_V0_1 } from '../scenario/meridian-strait.v0_1.objectives.js';
 import { RULES_V0_1_VERSION, rulesFor } from '../scenario/rulesets.js';
 import { runBriefing } from './briefing.js';
-import { acceptTrade, closeDiplomacy, declineTrade, proposeTrade, setEscorts, submitHarborRequest, voteCancelTrade, withdrawHarborRequest, withdrawProposal } from './diplomacy.js';
+import { acceptTrade, closeDiplomacy, declineTrade, postOffer, proposeTrade, setEscorts, takeOffer, withdrawOffer, submitHarborRequest, voteCancelTrade, withdrawHarborRequest, withdrawProposal } from './diplomacy.js';
 import { closeDomestic, submitDomesticOrders } from './domestic.js';
 import { assertInvariants } from './invariants.js';
 import { closeOrders, submitInvestmentOrders, submitMilitaryOrders } from './orders.js';
@@ -25,6 +25,9 @@ const PLAYER_COMMANDS: Record<string, Phase> = {
   VOTE_CANCEL_TRADE: 'DIPLOMACY',
   SUBMIT_HARBOR_REQUEST: 'DIPLOMACY',
   SET_ESCORTS: 'DIPLOMACY',
+  POST_OFFER: 'DIPLOMACY',
+  TAKE_OFFER: 'DIPLOMACY',
+  WITHDRAW_OFFER: 'DIPLOMACY',
   WITHDRAW_HARBOR_REQUEST: 'DIPLOMACY',
   SUBMIT_DOMESTIC_ORDERS: 'DOMESTIC',
   SUBMIT_MILITARY_ORDERS: 'ORDERS',
@@ -172,6 +175,12 @@ function dispatch(ctx: Ctx, cmd: Command): void {
       return submitHarborRequest(ctx, a, cmd.payload);
     case 'SET_ESCORTS':
       return setEscorts(ctx, a, cmd.payload.groups);
+    case 'POST_OFFER':
+      return postOffer(ctx, a, cmd.payload);
+    case 'TAKE_OFFER':
+      return takeOffer(ctx, a, cmd.payload.offerId);
+    case 'WITHDRAW_OFFER':
+      return withdrawOffer(ctx, a, cmd.payload.offerId);
     case 'WITHDRAW_HARBOR_REQUEST':
       return withdrawHarborRequest(ctx, a, cmd.payload.harbor);
     case 'SUBMIT_DOMESTIC_ORDERS':

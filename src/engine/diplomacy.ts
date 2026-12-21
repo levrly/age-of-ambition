@@ -2,7 +2,7 @@
 import { S } from '../scenario/active.js';
 import { rulesOf } from '../scenario/rulesets.js';
 import { available, availableCapacity } from './reservations.js';
-import type { Game, GameEvent, HarborId, NationId, ProposeTradePayload, SeaOrders, Stock, Tier, Trade } from './types.js';
+import type { Game, GameEvent, HarborId, MarketOffer, NationId, ProposeTradePayload, SeaOrders, Stock, Tier, Trade } from './types.js';
 import { addInto, Ctx, fail, feePaid, feeTransfers, goodsUnits, HARBOR_IDS, lanesFor, isHarbor, isNation, NATION_IDS, PUBLIC, privateTo, requireNonNegInt, RESOURCES, toStock } from './util.js';
 
 function findTrade(g: Game, id: string): Trade {
@@ -288,6 +288,9 @@ export function closeDiplomacy(ctx: Ctx): void {
     for (const [from, out, fate] of [[a, outA, fateA], [b, outB, fateB]] as const) if (fate) emitRaid(ctx, t, from, out, fate);
   }
 
+  // v0.6: untaken market offers lapse with the round.
+  for (const o of g.offers ?? []) if (o.status === 'OPEN') o.status = 'LAPSED';
+
   // 2) Unlocked proposals lapse.
   for (const t of g.trades) {
     if (t.status === 'PROPOSED') {
@@ -405,4 +408,58 @@ function emitRaid(ctx: Ctx, t: Trade, from: NationId, out: Stock, f: RaidFate): 
   } else {
     ctx.emit('RAID_REPELLED', PUBLIC, data, [], `${n(from)}'s escorts drive off ${n(f.raider)} raiders near ${g.harbors[f.harbor].name}.`);
   }
+}
+
+// ---------- v0.6: open market ----------
+
+const MAX_OPEN_OFFERS = 3;
+
+function findOffer(g: Game, id: string): MarketOffer {
+  const o = (g.offers ?? []).find((x) => x.id === id);
+  if (!o) fail('NO_SUCH_OFFER', `No offer ${id}`);
+  return o;
+}
+
+/** Post an offer to every nation. Nothing is reserved until someone takes it. */
+export function postOffer(ctx: Ctx, actor: NationId, p: { give: Partial<Stock>; want: Partial<Stock> }): void {
+  const g = ctx.game;
+  if (!rulesOf(g).openMarket) fail('NO_MARKET', 'This ruleset has no open market');
+  const give = toStock(p.give);
+  const want = toStock(p.want);
+  if (goodsUnits(give) + give.capital === 0 || goodsUnits(want) + want.capital === 0) fail('EMPTY_OFFER', 'An offer gives something and asks for something');
+  if (goodsUnits(give) + goodsUnits(want) === 0) fail('EMPTY_OFFER', 'An offer must move goods');
+  const open = (g.offers ?? []).filter((o) => o.by === actor && o.status === 'OPEN').length;
+  if (open >= MAX_OPEN_OFFERS) fail('TOO_MANY_OFFERS', `At most ${MAX_OPEN_OFFERS} open offers at a time`);
+  const av = available(g, actor);
+  for (const k of ['capital', ...RESOURCES] as const) if (give[k] > av[k]) fail('INSUFFICIENT_AVAILABLE', `${actor} has ${av[k]} uncommitted ${k}, the offer gives ${give[k]}`);
+  g.offers ??= [];
+  const o: MarketOffer = { id: `M${g.round}-${g.offers.length + 1}`, round: g.round, by: actor, give, want, status: 'OPEN', takenBy: null, tradeId: null };
+  g.offers.push(o);
+  ctx.emit('OFFER_POSTED', PUBLIC, { offer: structuredClone(o) }, [], `${g.nations[actor].name} posts an offer on the open market.`);
+}
+
+/** Take an open offer: a trade with the poster, at the standard carrier fee split half each, locked at once. */
+export function takeOffer(ctx: Ctx, actor: NationId, offerId: string): void {
+  const g = ctx.game;
+  if (!rulesOf(g).openMarket) fail('NO_MARKET', 'This ruleset has no open market');
+  const o = findOffer(g, offerId);
+  if (o.status !== 'OPEN' || o.round !== g.round) fail('OFFER_CLOSED', `Offer ${o.id} is ${o.status.toLowerCase()}`);
+  if (o.by === actor) fail('OWN_OFFER', 'You cannot take your own offer');
+  const units = goodsUnits(o.give) + goodsUnits(o.want);
+  const std = rulesOf(g).carrierFee ?? 0;
+  proposeTrade(ctx, o.by, { counterparty: actor, give: o.give, receive: o.want, ...(units > 0 ? { fee: std * units, feePayer: 'SPLIT' as const } : {}) });
+  const t = g.trades[g.trades.length - 1]!;
+  acceptTrade(ctx, actor, t.id); // checks both sides can pay and ship; if not, the whole take is refused
+  o.status = 'TAKEN';
+  o.takenBy = actor;
+  o.tradeId = t.id;
+  ctx.emit('OFFER_TAKEN', PUBLIC, { offerId: o.id, by: o.by, takenBy: actor, tradeId: t.id }, [], `${g.nations[actor].name} takes ${g.nations[o.by].name}'s market offer.`);
+}
+
+export function withdrawOffer(ctx: Ctx, actor: NationId, offerId: string): void {
+  const o = findOffer(ctx.game, offerId);
+  if (o.by !== actor) fail('NOT_PROPOSER', 'Only the poster can withdraw an offer');
+  if (o.status !== 'OPEN') fail('OFFER_CLOSED', `Offer ${o.id} is ${o.status.toLowerCase()}`);
+  o.status = 'WITHDRAWN';
+  ctx.emit('OFFER_WITHDRAWN', PUBLIC, { offerId: o.id, by: actor });
 }

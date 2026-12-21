@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import type { NationId } from '../engine/types.js';
 import { stateHash } from '../engine/replay.js';
 import { NATION_IDS } from '../scenario/meridian-strait.v0_1.js';
-import { RULES_V0_5 } from '../scenario/rulesets.js';
+import { RULES_V0_6 } from '../scenario/rulesets.js';
 import { Room, stageOf, type BotLevel, type RoomResult } from './room.js';
 import type { SoloSeat, SoloStatus, SoloSummary } from './protocol.js';
 
@@ -89,7 +89,7 @@ export class SoloHost {
     if (!(NATION_IDS as readonly string[]).includes(nation)) return { ok: false, status: 400, code: 'BAD_NATION', message: 'Unknown nation' };
     if (!(LEVELS as string[]).includes(level)) return { ok: false, status: 400, code: 'BAD_LEVEL', message: 'Unknown computer level' };
     this.archiveCurrent();
-    const r = new Room({ saveFile: this.currentFile, rules: RULES_V0_5.version, bots: true, solo: { level: level as BotLevel }, ...this.timing() });
+    const r = new Room({ saveFile: this.currentFile, rules: RULES_V0_6.version, bots: true, solo: { level: level as BotLevel }, ...this.timing() });
     const j = r.join(r.roomCode, nation);
     if (!j.ok) return j;
     // Start straight away: the facilitator's only job in a solo game. Computer players make their first offers now.

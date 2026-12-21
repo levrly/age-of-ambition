@@ -6,12 +6,12 @@
  * an ordinary command that the engine validates under the same rules as a human's. It is meant to fill
  * empty seats and to drive automated campaigns that look for dead ends, not to play well.
  */
-import { feePaid, feeTransfers } from '../engine/util.js';
+import { feePaid, feeTransfers, goodsUnits } from '../engine/util.js';
 import { type NationId, type Resource } from '../scenario/meridian-strait.v0_1.js';
 import { S, withScenario } from '../scenario/active.js';
 import { rulesFor } from '../scenario/rulesets.js';
 import type { Projection } from '../engine/projection.js';
-import type { CommandBody, GroupAssignment, InvestmentOrders, MilitaryOrders, ProposeTradePayload, Stock, Trade } from '../engine/types.js';
+import type { CommandBody, GroupAssignment, InvestmentOrders, MarketOffer, MilitaryOrders, ProposeTradePayload, Stock, Trade } from '../engine/types.js';
 
 export interface Personality {
   /** 0..1: how readily the bot builds groups and attacks harbors. */
@@ -179,6 +179,14 @@ function proposeTrades(p: Projection, pers: Personality, r: () => number, humans
     if (ready && p.round >= 2 && p.round < S.rounds) n.fuel = Math.max(n.fuel, m.assets.factory * S.factory.fuel + (S.neutralDefense + 1) * S.military.fuelPerAttackingGroup - s.fuel);
   }
   const out: CommandBody[] = [];
+  // v0.6: post the biggest spare good on the open market, at a little under the outside price.
+  if (rules.openMarket && !m.offers.some((o) => o.by === m.id && o.status === 'OPEN')) {
+    const good = GOODS.map((g) => [g, s[g] - keep(p, g)] as const).sort((a, b) => b[1] - a[1])[0]!;
+    if (good[1] >= 2) {
+      const qty = Math.min(good[1], 3);
+      out.push({ type: 'POST_OFFER', payload: { give: { [good[0]]: qty }, want: { capital: qty * (good[0] === 'grain' ? 1.5 : 2) * C() } } });
+    }
+  }
   const open = m.trades.filter((t) => t.proposer === m.id && (t.status === 'PROPOSED' || t.status === 'LOCKED'));
   if (open.length >= 2) return out;
   const partners = (good: Resource) =>
@@ -253,9 +261,28 @@ function proposeTrades(p: Projection, pers: Personality, r: () => number, humans
   return out;
 }
 
+/** v0.6: an open offer seen as the trade it would make with this bot (the fee split half each). */
+function offerAsTrade(p: Projection, o: MarketOffer): Trade {
+  const units = goodsUnits(o.give) + goodsUnits(o.want);
+  const fee = (rulesFor(p.scenarioVersion).carrierFee ?? 0) * units;
+  const m = me(p).id;
+  return {
+    id: o.id, round: o.round, proposer: o.by, parties: [o.by, m], outbound: { [o.by]: o.give, [m]: o.want },
+    carrier: null, fee, feePayer: fee > 0 ? 'SPLIT' : null, units, approvals: [o.by], requiredApprovers: [o.by, m],
+    cancelVotes: [], status: 'PROPOSED', lockedSeq: null, autoShip: true,
+  };
+}
+
 function respond(p: Projection): BotDecision {
   const m = me(p);
   const d: BotDecision = { commands: [], declines: [] };
+  // v0.6: take at most one open offer a pass, when it is clearly worth it.
+  const best = m.offers
+    .filter((o) => o.status === 'OPEN' && o.by !== m.id)
+    .map((o) => ({ o, v: tradeValue(p, offerAsTrade(p, o)).value }))
+    .filter((x) => x.v > 0.5 * C())
+    .sort((a, b) => b.v - a.v)[0];
+  if (best) d.commands.push({ type: 'TAKE_OFFER', payload: { offerId: best.o.id } });
   for (const t of m.trades) {
     if (t.status !== 'PROPOSED' || !t.requiredApprovers.includes(m.id) || t.approvals.includes(m.id)) continue;
     const { value, reason } = tradeValue(p, t);

@@ -9,7 +9,7 @@ import { rulesFor } from '../scenario/rulesets.js';
 import { api, type CommandOutcome, type Session } from './api.js';
 import { Board } from './Board.js';
 import { DraftBaseline, matching, schedule, type Keyed } from './drafts.js';
-import { feeTransfers } from '../engine/util.js';
+import { feeTransfers, goodsUnits } from '../engine/util.js';
 import { FlowBar, FlowWhatNow, harborWindow, OutlookPanel, StageTrack } from './Flow.js';
 import { HowToPlay, HowToPlayButton, WhatNow } from './Guide.js';
 import { StoryPanels } from './Story.js';
@@ -890,6 +890,98 @@ function TradePreview({ me, give, receive, myFee }: { me: OwnNationView; give: S
   );
 }
 
+/** v0.6: offers posted to everyone. Take one and it is a locked trade at once; post your own to sell or buy. */
+function OpenMarket({ p, me, send, live }: { p: Projection; me: OwnNationView; send: Send; live: boolean }) {
+  const goods = ['grain', 'iron', 'fuel'] as const;
+  const rules = rulesFor(p.scenarioVersion);
+  const price = (g: (typeof goods)[number]) => rules.market?.buyPrice[g] ?? 300;
+  const [side, setSide] = useState<'sell' | 'buy'>('sell');
+  const [good, setGood] = useState<(typeof goods)[number]>('grain');
+  const [qty, setQty] = useState(1);
+  const [cash, setCash] = useState(price('grain') - 50);
+  const out = useOutcome();
+  const fee = rules.carrierFee ?? 0;
+  const half = (units: number) => Math.floor((fee * units) / 2);
+  const open = me.offers.filter((o) => o.status === 'OPEN');
+  const done = me.offers.filter((o) => o.status === 'TAKEN');
+  const describe = (s: Partial<Stock>) => (['capital', 'grain', 'iron', 'fuel'] as const).filter((k) => (s[k] ?? 0) > 0).map((k) => `${s[k]} ${k}`).join(', ');
+  return (
+    <Panel title="Open market" aside={<small className="muted">offers to everyone · first to take it trades</small>}>
+      {open.length === 0 && <p className="muted">No open offers right now.</p>}
+      {open.length > 0 && (
+        <table className="grid compact">
+          <tbody>
+            {open.map((o) => {
+              const units = goodsUnits(o.give) + goodsUnits(o.want);
+              const mine = o.by === me.id;
+              return (
+                <tr key={o.id}>
+                  <td>{mine ? 'You' : SHORT[o.by]}</td>
+                  <td>
+                    {mine ? 'give' : 'gives'} <strong>{describe(o.give)}</strong> for <strong>{describe(o.want)}</strong>
+                    <small className="muted"> · fee {half(units)} each</small>
+                  </td>
+                  <td>
+                    {live &&
+                      (mine ? (
+                        <ActionButton kind="ghost" onClick={async () => out.show(await send('WITHDRAW_OFFER', { offerId: o.id }), 'Offer withdrawn')}>
+                          Withdraw
+                        </ActionButton>
+                      ) : (
+                        <ActionButton onClick={async () => out.show(await send('TAKE_OFFER', { offerId: o.id }), `Deal: you get ${describe(o.give)} for ${describe(o.want)}`)}>Take</ActionButton>
+                      ))}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {done.map((o) => (
+        <p key={o.id} className="muted small">
+          ✓ {o.by === me.id ? 'You' : SHORT[o.by]} traded {describe(o.give)} for {describe(o.want)} with {o.takenBy === me.id ? 'you' : SHORT[o.takenBy!]}.
+        </p>
+      ))}
+      {live && (
+        <div className="form-row market-post">
+          <select value={side} onChange={(e) => setSide(e.target.value as 'sell' | 'buy')} aria-label="sell or buy">
+            <option value="sell">I sell</option>
+            <option value="buy">I buy</option>
+          </select>
+          <Stepper value={qty} onChange={(v) => { setQty(v); setCash(Math.max(0, v * price(good) - 50)); }} min={1} max={9} label="market quantity" />
+          <select
+            value={good}
+            onChange={(e) => {
+              const g = e.target.value as (typeof goods)[number];
+              setGood(g);
+              setCash(qty * price(g) - 50);
+            }}
+            aria-label="good"
+          >
+            {goods.map((g) => (
+              <option key={g}>{g}</option>
+            ))}
+          </select>
+          <span>for</span>
+          <Stepper value={cash} onChange={setCash} min={0} step={50} label="market price in capital" />
+          <span className="muted small">capital · outside market {qty * price(good)} · your fee {half(qty)}</span>
+          <ActionButton
+            onClick={async () => {
+              const g = { [good]: qty };
+              const c = { capital: cash };
+              out.show(await send('POST_OFFER', side === 'sell' ? { give: g, want: c } : { give: c, want: g }), 'Offer posted to everyone');
+            }}
+          >
+            Post offer
+          </ActionButton>
+        </div>
+      )}
+      {out.msg && <Notice kind={out.msg.kind}>{out.msg.text}</Notice>}
+      <p className="muted small">The carrier fee ({fee} a unit of goods) is split half each. Nothing is held for an offer until someone takes it; offers nobody takes end with Negotiate.</p>
+    </Panel>
+  );
+}
+
 /**
  * Each nation's yearly surplus and shortfall of goods, from its buildings (live for you, and for rivals when buildings
  * are public; otherwise their starting table), with who wants what you have. Shows public facts only: stocks stay secret.
@@ -1047,6 +1139,7 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
         </Panel>
       )}
       <WhoHasWhat p={p} me={me} onPick={(n) => setCp(n)} />
+      {rulesFor(p.scenarioVersion).openMarket && <OpenMarket p={p} me={me} send={send} live={live} />}
       {rulesFor(p.scenarioVersion).seaRaids && <EscortPanel p={p} me={me} send={send} live={live} />}
       {live && (
         <Panel title="Propose a trade">

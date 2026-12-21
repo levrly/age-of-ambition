@@ -11,6 +11,7 @@ export const RULES_V0_2_VERSION = 'meridian-strait/0.2';
 export const RULES_V0_3_VERSION = 'meridian-strait/0.3';
 export const RULES_V0_4_VERSION = 'meridian-strait/0.4';
 export const RULES_V0_5_VERSION = 'meridian-strait/0.5';
+export const RULES_V0_6_VERSION = 'meridian-strait/0.6';
 
 export interface MarketTerms {
   /** Capital paid per unit bought from the outside market. */
@@ -45,6 +46,8 @@ export interface Ruleset {
   seaRaids: boolean;
   /** Every nation's farms, mines, wells and factories are public (v0.5). */
   publicBuilds: boolean;
+  /** Nations may post offers to everyone on an open market; the first to take one trades (v0.6). */
+  openMarket: boolean;
 }
 
 function deepFreeze<T>(o: T): T {
@@ -68,6 +71,7 @@ export const RULES_V0_1: Ruleset = deepFreeze({
   carrierFee: null,
   feeSplit: false,
   seaRaids: false,
+  openMarket: false,
   publicBuilds: false,
 });
 
@@ -85,6 +89,7 @@ export const RULES_V0_2: Ruleset = deepFreeze({
   carrierFee: null,
   feeSplit: false,
   seaRaids: false,
+  openMarket: false,
   publicBuilds: false,
 });
 
@@ -131,6 +136,7 @@ export const RULES_V0_3: Ruleset = deepFreeze({
   carrierFee: 25,
   feeSplit: false,
   seaRaids: false,
+  openMarket: false,
   publicBuilds: false,
 });
 
@@ -154,7 +160,17 @@ export const RULES_V0_5: Ruleset = deepFreeze({
   publicBuilds: true,
 });
 
-export const RULESETS: Record<string, Ruleset> = { [RULES_V0_1.version]: RULES_V0_1, [RULES_V0_2.version]: RULES_V0_2, [RULES_V0_3.version]: RULES_V0_3, [RULES_V0_4.version]: RULES_V0_4, [RULES_V0_5.version]: RULES_V0_5 };
+/** v0.5 plus an open market. */
+export const RULES_V0_6: Ruleset = deepFreeze({
+  ...RULES_V0_5,
+  version: RULES_V0_6_VERSION,
+  label: 'Meridian Strait v0.6 (v0.5 plus an open market)',
+  // Approved December 20, 2026. An offer is posted to everyone during Negotiate; the first nation to take it makes
+  // a locked trade with the poster at the standard carrier fee, split half each. Untaken offers lapse.
+  openMarket: true,
+});
+
+export const RULESETS: Record<string, Ruleset> = { [RULES_V0_1.version]: RULES_V0_1, [RULES_V0_2.version]: RULES_V0_2, [RULES_V0_3.version]: RULES_V0_3, [RULES_V0_4.version]: RULES_V0_4, [RULES_V0_5.version]: RULES_V0_5, [RULES_V0_6.version]: RULES_V0_6 };
 
 export function rulesFor(version: string): Ruleset {
   const r = RULESETS[version];
