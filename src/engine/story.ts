@@ -75,6 +75,16 @@ export function momentText(e: GameEvent): string | null {
       return `${short(d['from'] as NationId)} lost its hold on ${harbor(d['harbor'])} (${String(d['reason'])}); the harbor is independent again.`;
     case 'HARBOR_RECOVERED':
       return `${harbor(d['harbor'])} recovered from the fighting.`;
+    case 'RAID_DECLARED':
+      return `${short(d['nation'] as NationId)} declared a raid on ${short(d['target'] as NationId)}'s shipping past ${harbor(d['harbor'])}, for round ${String(d['round'])}.`;
+    case 'SHIPMENT_CAPTURED':
+      return `${short(d['raider'] as NationId)} raiders off ${harbor(d['harbor'])} seized ${goods(d['goods'] as Partial<Stock>)} that ${short(d['from'] as NationId)} was shipping to ${short(d['to'] as NationId)} (raid ${String(d['raidStrength'])} against escort ${String(d['escortStrength'])}).`;
+    case 'SHIPMENT_SUNK':
+      return `${goods(d['goods'] as Partial<Stock>)} from ${short(d['from'] as NationId)} to ${short(d['to'] as NationId)} went down off ${harbor(d['harbor'])}: raid and escort were evenly matched (${String(d['raidStrength'])} each).`;
+    case 'RAID_REPELLED':
+      return `${short(d['from'] as NationId)}'s escorts drove off ${short(d['raider'] as NationId)} raiders near ${harbor(d['harbor'])} (escort ${String(d['escortStrength'])} against raid ${String(d['raidStrength'])}).`;
+    case 'ASSETS_ACTIVATED':
+      return e.visibility.scope === 'PUBLIC' ? `${short(d['nation'] as NationId)} opened ${(d['kinds'] as string[]).map((k) => `a new ${k === 'well' ? 'oil well' : k === 'mine' ? 'iron mine' : k}`).join(', ')}.` : null;
     default:
       return null;
   }

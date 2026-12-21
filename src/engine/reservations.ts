@@ -12,6 +12,8 @@ export interface ReservationOptions {
   excludeMilitary?: boolean;
   /** Exclude this nation's investment orders (used when they are being replaced). */
   excludeInvestment?: boolean;
+  /** Exclude this nation's escort fuel (used when escorts are being replaced). */
+  excludeEscorts?: boolean;
   /** Exclude this nation's standing request at this harbor (used when it is being replaced). */
   excludeRequestHarbor?: string;
 }
@@ -21,6 +23,12 @@ export function militaryFuel(orders: MilitaryOrders | undefined): number {
   let n = 0;
   for (const a of Object.values(orders.assignments)) if (typeof a === 'object') n += S.military.fuelPerAttackingGroup;
   return n;
+}
+
+/** v0.5: fuel for this nation's escorts, reserved during Negotiate and burned when the ships sail. */
+export function escortFuel(game: Game, n: NationId): number {
+  if (game.phase !== 'DIPLOMACY' || game.sea?.round !== game.round) return 0;
+  return (game.sea.escorts[n] ?? 0) * S.military.fuelPerAttackingGroup;
 }
 
 export function investmentCost(orders: InvestmentOrders | undefined): Stock {
@@ -50,6 +58,7 @@ export function reserved(game: Game, n: NationId, opts: ReservationOptions = {})
   for (const q of game.harborRequests) {
     if (q.status === 'STANDING' && q.nation === n && q.harbor !== opts.excludeRequestHarbor) r.capital += q.amount;
   }
+  if (!opts.excludeEscorts) r.fuel += escortFuel(game, n);
   // Orders are reservations only while ORDERS is open; at close they are paid (F§6).
   if (game.phase === 'ORDERS') {
     if (!opts.excludeMilitary) r.fuel += militaryFuel(game.militaryOrders[n]);

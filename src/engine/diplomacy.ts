@@ -2,8 +2,8 @@
 import { S } from '../scenario/active.js';
 import { rulesOf } from '../scenario/rulesets.js';
 import { available, availableCapacity } from './reservations.js';
-import type { Game, GameEvent, HarborId, NationId, ProposeTradePayload, Tier, Trade } from './types.js';
-import { addInto, Ctx, fail, feePaid, feeTransfers, goodsUnits, HARBOR_IDS, isHarbor, isNation, PUBLIC, privateTo, requireNonNegInt, RESOURCES, toStock } from './util.js';
+import type { Game, GameEvent, HarborId, NationId, ProposeTradePayload, SeaOrders, Stock, Tier, Trade } from './types.js';
+import { addInto, Ctx, fail, feePaid, feeTransfers, goodsUnits, HARBOR_IDS, lanesFor, isHarbor, isNation, NATION_IDS, PUBLIC, privateTo, requireNonNegInt, RESOURCES, toStock } from './util.js';
 
 function findTrade(g: Game, id: string): Trade {
   const t = g.trades.find((x) => x.id === id);
@@ -226,27 +226,42 @@ export function closeDiplomacy(ctx: Ctx): void {
 
   // 1) Settle every locked trade together (D1). Reservations guarantee sufficiency.
   const locked = g.trades.filter((t) => t.status === 'LOCKED').sort((a, b) => a.lockedSeq! - b.lockedSeq!);
+  const sea = g.sea?.round === g.round ? g.sea : null;
+  // v0.5: escorts burn their fuel as the ships sail.
+  for (const n of NATION_IDS) {
+    const fuel = sea ? (sea.escorts[n] ?? 0) * S.military.fuelPerAttackingGroup : 0;
+    if (!fuel) continue;
+    g.nations[n].inventory.fuel -= fuel;
+    g.nations[n].ledger.domesticUse.fuel += fuel;
+    ctx.emit('ESCORT_FUEL_SPENT', privateTo(n), { nation: n, fuel, groups: sea!.escorts[n] }, [{ nation: n, stock: { fuel: -fuel } }]);
+  }
   for (const t of locked) {
     const [a, b] = t.parties;
     const outA = t.outbound[a]!;
     const outB = t.outbound[b]!;
     const na = g.nations[a];
     const nb = g.nations[b];
+    // v0.5: each side's goods may be raided on the way; capital is paid, not shipped, so it always arrives.
+    const fateA = sea ? raidFate(ctx, sea, t, a) : null;
+    const fateB = sea ? raidFate(ctx, sea, t, b) : null;
+    const arrives = (out: Stock, fate: RaidFate | null): Stock => (fate && fate.outcome !== 'REPELLED' ? { ...out, grain: 0, iron: 0, fuel: 0 } : out);
+    const inA = arrives(outA, fateA);
+    const inB = arrives(outB, fateB);
     addInto(na.inventory, outA, -1);
-    addInto(nb.inventory, outA, +1);
+    addInto(nb.inventory, inA, +1);
     addInto(nb.inventory, outB, -1);
-    addInto(na.inventory, outB, +1);
+    addInto(na.inventory, inB, +1);
     na.ledger.tradeNetCapital += outB.capital - outA.capital;
     nb.ledger.tradeNetCapital += outA.capital - outB.capital;
     for (const res of RESOURCES) {
       na.ledger.exports[res] += outA[res];
-      nb.ledger.imports[res] += outA[res];
+      nb.ledger.imports[res] += inA[res];
       nb.ledger.exports[res] += outB[res];
-      na.ledger.imports[res] += outB[res];
+      na.ledger.imports[res] += inB[res];
     }
     const deltas: GameEvent['deltas'] = [
-      { nation: a, stock: { capital: outB.capital - outA.capital, grain: outB.grain - outA.grain, iron: outB.iron - outA.iron, fuel: outB.fuel - outA.fuel } },
-      { nation: b, stock: { capital: outA.capital - outB.capital, grain: outA.grain - outB.grain, iron: outA.iron - outB.iron, fuel: outA.fuel - outB.fuel } },
+      { nation: a, stock: { capital: inB.capital - outA.capital, grain: inB.grain - outA.grain, iron: inB.iron - outA.iron, fuel: inB.fuel - outA.fuel } },
+      { nation: b, stock: { capital: inA.capital - outB.capital, grain: inA.grain - outB.grain, iron: inA.iron - outB.iron, fuel: inA.fuel - outB.fuel } },
     ];
     for (const x of feeTransfers(t)) {
       const payer = g.nations[x.from];
@@ -269,6 +284,8 @@ export function closeDiplomacy(ctx: Ctx): void {
       deltas,
       headline,
     );
+    // The raid's own news (and the raider's prize) follows the delivery it struck.
+    for (const [from, out, fate] of [[a, outA, fateA], [b, outB, fateB]] as const) if (fate) emitRaid(ctx, t, from, out, fate);
   }
 
   // 2) Unlocked proposals lapse.
@@ -315,5 +332,77 @@ export function closeDiplomacy(ctx: Ctx): void {
       q.status = 'LOST';
       ctx.emit('BID_LOST', privateTo(q.nation), { harbor: h, tier: q.tier, amount: q.amount });
     }
+  }
+}
+
+// ---------- v0.5: raids at sea ----------
+
+/** Send home task groups to escort your exports in this round's deliveries; fuel like an attack, burned as they sail. */
+export function setEscorts(ctx: Ctx, actor: NationId, groups: number): void {
+  const g = ctx.game;
+  if (!rulesOf(g).seaRaids) fail('NO_RAIDS', 'This ruleset has no escorts');
+  const n = requireNonNegInt(groups, 'groups');
+  const home = g.nations[actor].groups.filter((x) => x.location === 'HOME').length;
+  if (n > home) fail('TOO_MANY_ESCORTS', `${actor} has ${home} group${home === 1 ? '' : 's'} at home`);
+  if (g.sea?.round !== g.round) g.sea = { round: g.round, raids: [], escorts: {} };
+  const av = available(g, actor, { excludeEscorts: true });
+  const fuel = n * S.military.fuelPerAttackingGroup;
+  if (fuel > av.fuel) fail('INSUFFICIENT_FUEL', `${actor} has ${av.fuel} uncommitted fuel; ${n} escort${n === 1 ? '' : 's'} need ${fuel}`);
+  if (n) g.sea.escorts[actor] = n;
+  else delete g.sea.escorts[actor];
+  ctx.emit('ESCORTS_SET', privateTo(actor), { nation: actor, groups: n, fuel });
+}
+
+interface RaidFate {
+  raider: NationId;
+  harbor: HarborId;
+  outcome: 'CAPTURED' | 'SUNK' | 'REPELLED';
+  raid: number;
+  escort: number;
+}
+
+/**
+ * Whether `from`'s goods in this trade are raided. Raids aimed at `from` from harbors on the trade's lanes are tried
+ * in harbor order; the raider must still hold the harbor with a group there, and must not be a party. Raid stronger
+ * than the escort: captured. Equal: sunk. Weaker: driven off (the next raid may still strike). No goods: no target.
+ */
+function raidFate(ctx: Ctx, sea: SeaOrders, t: Trade, from: NationId): RaidFate | null {
+  const g = ctx.game;
+  const out = t.outbound[from]!;
+  if (out.grain + out.iron + out.fuel === 0) return null;
+  const lanes = lanesFor(t.parties[0], t.parties[1]);
+  const home = g.nations[from].groups.filter((x) => x.location === 'HOME').length;
+  const escort = Math.min(sea.escorts[from] ?? 0, home) * S.military.strengthPerGroup;
+  let last: RaidFate | null = null;
+  for (const h of HARBOR_IDS) {
+    for (const r of sea.raids) {
+      if (r.harbor !== h || r.target !== from || t.parties.includes(r.nation) || !lanes.includes(h)) continue;
+      const hc = g.harbors[h].control;
+      const there = g.nations[r.nation].groups.filter((x) => x.location === h).length;
+      if (hc.kind !== 'OCCUPIED' || hc.by !== r.nation || there === 0) continue;
+      const raid = there * S.military.strengthPerGroup;
+      const outcome = raid > escort ? 'CAPTURED' : raid === escort ? 'SUNK' : 'REPELLED';
+      last = { raider: r.nation, harbor: h, outcome, raid, escort };
+      if (outcome !== 'REPELLED') return last;
+    }
+  }
+  return last;
+}
+
+function emitRaid(ctx: Ctx, t: Trade, from: NationId, out: Stock, f: RaidFate): void {
+  const g = ctx.game;
+  const goods = { grain: out.grain, iron: out.iron, fuel: out.fuel };
+  const to = t.parties[0] === from ? t.parties[1] : t.parties[0];
+  const data = { tradeId: t.id, raider: f.raider, harbor: f.harbor, from, to, goods, raidStrength: f.raid, escortStrength: f.escort };
+  const n = (x: NationId) => g.nations[x].name;
+  const what = (['grain', 'iron', 'fuel'] as const).filter((k) => goods[k] > 0).map((k) => `${goods[k]} ${k}`).join(' and ');
+  if (f.outcome === 'CAPTURED') {
+    const raider = g.nations[f.raider];
+    addInto(raider.inventory, { capital: 0, ...goods }, +1);
+    ctx.emit('SHIPMENT_CAPTURED', PUBLIC, data, [{ nation: f.raider, stock: goods }], `${n(f.raider)} raiders off ${g.harbors[f.harbor].name} seize ${what} bound for ${n(to)}.`);
+  } else if (f.outcome === 'SUNK') {
+    ctx.emit('SHIPMENT_SUNK', PUBLIC, data, [], `${what} from ${n(from)} is sunk off ${g.harbors[f.harbor].name}.`);
+  } else {
+    ctx.emit('RAID_REPELLED', PUBLIC, data, [], `${n(from)}'s escorts drive off ${n(f.raider)} raiders near ${g.harbors[f.harbor].name}.`);
   }
 }

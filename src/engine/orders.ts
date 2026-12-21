@@ -4,6 +4,7 @@ import { S } from '../scenario/active.js';
 import { available, investmentCost, militaryFuel } from './reservations.js';
 import type { BuildKind, GroupAssignment, HarborId, InvestmentOrders, MilitaryOrders, NationId } from './types.js';
 import { Ctx, fail, isHarbor, NATION_IDS, privateTo, PUBLIC, requireNonNegInt } from './util.js';
+import { rulesOf } from '../scenario/rulesets.js';
 
 export function submitMilitaryOrders(ctx: Ctx, actor: NationId, p: MilitaryOrders): void {
   const g = ctx.game;
@@ -29,6 +30,20 @@ export function submitMilitaryOrders(ctx: Ctx, actor: NationId, p: MilitaryOrder
     }
   }
   const orders: MilitaryOrders = { assignments };
+  if (p.raid != null) {
+    if (!rulesOf(g).seaRaids) fail('NO_RAIDS', 'This ruleset has no raids or escorts at sea');
+    if (g.round >= S.rounds) fail('LAST_ROUND', 'A raid strikes the next round; this is the last round');
+  }
+  if (p.raid != null) {
+    const { harbor, target } = p.raid;
+    if (!isHarbor(harbor)) fail('BAD_HARBOR', 'Unknown harbor');
+    if (!NATION_IDS.includes(target) || target === actor) fail('BAD_TARGET', 'Raid another nation');
+    const hc = g.harbors[harbor].control;
+    if (hc.kind !== 'OCCUPIED' || hc.by !== actor) fail('NOT_OCCUPIER', `Only the nation holding ${harbor} by force can raid from it`);
+    const staying = nation.groups.filter((x) => x.location === harbor && assignments[x.id] !== 'WITHDRAW' && typeof assignments[x.id] !== 'object');
+    if (!staying.length) fail('NO_RAIDERS', `Keep at least one group at ${harbor} to raid from it`);
+    orders.raid = { harbor, target };
+  }
   const fuel = militaryFuel(orders);
   const av = available(g, actor, { excludeMilitary: true });
   if (fuel > av.fuel) fail('INSUFFICIENT_FUEL', `${actor} has ${av.fuel} uncommitted fuel; the operation needs ${fuel}`);

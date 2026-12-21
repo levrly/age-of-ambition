@@ -375,9 +375,10 @@ export function Atlas({
                 );
               })}
             {detail === 'site' && HARBORS.map((h) => <SiteDetail key={`d-${h}`} h={h} coast={geo.coasts[SITES[h].island]!} />)}
-            {detail !== 'world' && <NationAssets me={me} u={u} close={cam.w < 1100} />}
+            {detail !== 'world' && <NationAssets p={p} me={me} u={u} close={cam.w < 1100} />}
             {detail !== 'world' && <TradeRoutes p={p} me={me} u={u} />}
             {detail !== 'world' && <Battles p={p} u={u} />}
+            {detail !== 'world' && <RaidFlags p={p} u={u} />}
             {detail !== 'world' && me && <ArmyPlans p={p} me={me} u={u} queued={queuedMilitary} />}
             {detail !== 'world' &&
               HARBORS.map((h) => {
@@ -433,6 +434,10 @@ export interface AtlasTrade {
   kind: 'shipped' | 'offer';
   status: string;
   text: string;
+  /** Goods each side shipped (capital is paid, not shipped), for the sailing ships. */
+  cargo?: { a: Partial<Stock>; b: Partial<Stock> };
+  /** v0.5: what raiders did to each side's goods. */
+  fates?: Partial<Record<NationId, { outcome: 'CAPTURED' | 'SUNK' | 'REPELLED'; raider: NationId; harbor: HarborId }>>;
 }
 
 /**
@@ -449,7 +454,14 @@ export function atlasTrades(p: Projection, me: OwnNationView | null): AtlasTrade
   const out: AtlasTrade[] = settled.map((e) => {
     const [a, b] = e.data['parties'] as [NationId, NationId];
     const o = e.data['outbound'] as Partial<Record<NationId, Partial<Stock>>>;
-    return { key: `s${e.seq}`, a, b, kind: 'shipped', status: round === p.round ? 'shipped this round' : `shipped in round ${round}`, text: `${SHORT[a]} sent ${goodsText(o[a])}; ${SHORT[b]} sent ${goodsText(o[b])}` };
+    const goods = (x: Partial<Stock> | undefined) => ({ grain: x?.grain ?? 0, iron: x?.iron ?? 0, fuel: x?.fuel ?? 0 });
+    const fates: AtlasTrade['fates'] = {};
+    for (const r of p.events) {
+      if (r.round !== round || r.data['tradeId'] !== e.data['tradeId']) continue;
+      const outcome = r.type === 'SHIPMENT_CAPTURED' ? 'CAPTURED' : r.type === 'SHIPMENT_SUNK' ? 'SUNK' : r.type === 'RAID_REPELLED' ? 'REPELLED' : null;
+      if (outcome) fates[r.data['from'] as NationId] = { outcome, raider: r.data['raider'] as NationId, harbor: r.data['harbor'] as HarborId };
+    }
+    return { key: `s${e.seq}`, a, b, kind: 'shipped', status: round === p.round ? 'shipped this round' : `shipped in round ${round}`, text: `${SHORT[a]} sent ${goodsText(o[a])}; ${SHORT[b]} sent ${goodsText(o[b])}`, cargo: { a: goods(o[a]), b: goods(o[b]) }, fates };
   });
   for (const t of me?.trades ?? []) {
     if (t.round !== p.round || (t.status !== 'PROPOSED' && t.status !== 'LOCKED')) continue;
@@ -457,6 +469,63 @@ export function atlasTrades(p: Projection, me: OwnNationView | null): AtlasTrade
     out.push({ key: t.id, a, b, kind: 'offer', status: t.status === 'LOCKED' ? 'agreed, ships when Negotiate ends' : t.proposer === me!.id ? 'your offer, waiting' : 'offer to you', text: `${SHORT[a]} sends ${goodsText(t.outbound[a])}; ${SHORT[b]} sends ${goodsText(t.outbound[b])}` });
   }
   return out;
+}
+
+/** v0.5: a black flag at a harbor whose holder has declared a raid for this round or the next. */
+function RaidFlags({ p, u }: { p: Projection; u: number }) {
+  const raids = p.events.filter((e) => e.type === 'RAID_DECLARED' && Number(e.data['round']) >= p.round);
+  return (
+    <g pointerEvents="none" className="raid-flags">
+      {raids.map((e, i) => {
+        const at = SITES[e.data['harbor'] as HarborId].at;
+        return (
+          <g key={e.seq} transform={`translate(${at[0] + 30 * u} ${at[1] - 40 * u - i * 26 * u}) scale(${u})`}>
+            <path d="M0 14 V-14" stroke="var(--ink)" strokeWidth="1.6" />
+            <path d="M0 -14 h16 l-4 6 l4 6 h-16 Z" fill="#1d1a14" />
+            <circle cx="7" cy="-8" r="2.2" fill="#fbf6ea" />
+            <text x="20" y="-4" fontSize="10" className="atlas-route-label">
+              {SHORT[e.data['nation'] as NationId]} raids {SHORT[e.data['target'] as NationId]} ships (round {String(e.data['round'])})
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * A cargo ship sailing a route once, from the sender to the receiver, then lying at the receiver's quay. With reduced
+ * motion it is simply drawn at the quay.
+ */
+function SailingShip({ path, color, label, u, delay, sink }: { path: string; color: string; label: string; u: number; delay: number; sink?: boolean }) {
+  const still = reducedMotion();
+  const end = path.split(' ').slice(-2).map(Number) as [number, number];
+  const motion = useRef<SVGAnimateMotionElement>(null);
+  const [shown, setShown] = useState(still);
+  // Start when this ship first appears (SMIL times count from page load, so a later delivery would skip ahead).
+  useEffect(() => {
+    if (still) return;
+    const t = setTimeout(() => {
+      setShown(true);
+      motion.current?.beginElement?.();
+    }, delay * 1000);
+    return () => clearTimeout(t);
+  }, [still, delay]);
+  return (
+    <g className={`sailing-ship ${sink ? 'sinking' : ''}`} transform={still ? `translate(${end[0]} ${end[1]})` : undefined} opacity={shown ? 1 : 0} style={sink && !still ? { animationDelay: `${delay + 7}s` } : undefined}>
+      {!still && <animateMotion ref={motion} dur="7s" begin="indefinite" fill="freeze" path={path} keySplines="0.4 0 0.6 1" calcMode="spline" keyTimes="0;1" keyPoints="0;1" />}
+      <g transform={`scale(${u * 1.6})`}>
+        <path d="M-11 2 h22 l-5 6 h-12 Z" fill="#6b4a2b" stroke="var(--ink)" strokeWidth="1" />
+        <path d="M0 2 V-15 L10 0 Z" fill={color} stroke="var(--ink)" strokeWidth="1" />
+        <path d="M-1 2 V-11 L-8 0 Z" fill="#fbf6ea" stroke="var(--ink)" strokeWidth=".8" />
+        <text y={20} textAnchor="middle" className="atlas-route-label" fontSize={8}>
+          {label}
+        </text>
+      </g>
+    </g>
+  );
 }
 
 /** Trade routes across the strait: shipped trades as the sender's dashed colour; offers as a dotted ink line. */
@@ -473,12 +542,23 @@ function TradeRoutes({ p, me, u }: { p: Projection; me: OwnNationView | null; u:
         const c: P2 = [(A[0] + B[0]) / 2 - ((B[1] - A[1]) / len) * bend, (A[1] + B[1]) / 2 + ((B[0] - A[0]) / len) * bend];
         const mid: P2 = [(A[0] + 2 * c[0] + B[0]) / 4, (A[1] + 2 * c[1] + B[1]) / 4];
         const d = `M${A[0]} ${A[1]} Q${c[0]} ${c[1]} ${B[0]} ${B[1]}`;
+        const back = `M${B[0]} ${B[1]} Q${c[0]} ${c[1]} ${A[0]} ${A[1]}`;
         const offer = t.kind === 'offer';
+        const ships = !offer && t.cargo ? ([[t.a, t.cargo.a, d], [t.b, t.cargo.b, back]] as const).filter(([, g]) => goodsText(g) !== 'nothing') : [];
         return (
           <g key={t.key} className={`route ${t.kind}`}>
             <path d={d} fill="none" stroke="#fbf6ea" strokeWidth={(offer ? 5 : 7) * u} opacity=".7" />
             <path d={d} fill="none" stroke={offer ? 'var(--ink)' : COLOR[t.a]} strokeWidth={(offer ? 2.2 : 3.4) * u} strokeDasharray={offer ? `${1.5 * u} ${5 * u}` : `${12 * u} ${7 * u}`} strokeLinecap="round" />
-            <g transform={`translate(${mid[0]} ${mid[1]}) scale(${u})`}>
+            {ships.map(([from, g, path], k) => {
+              const f = t.fates?.[from];
+              const start = from === t.a ? A : B;
+              const hb = f ? SITES[f.harbor].at : null;
+              // Raided cargo turns off its route toward the raider's harbor: seized under the raider's flag, or sunk there.
+              const raidPath = hb && f!.outcome !== 'REPELLED' ? `M${start[0]} ${start[1]} Q${c[0]} ${c[1]} ${hb[0]} ${hb[1] - 30}` : null;
+              const label = !f ? goodsText(g) : f.outcome === 'CAPTURED' ? `${goodsText(g)}: seized by ${SHORT[f.raider]}` : f.outcome === 'SUNK' ? `${goodsText(g)}: sunk` : `${goodsText(g)} (escorted past ${SHORT[f.raider]})`;
+              return <SailingShip key={`${t.key}-${from}`} path={raidPath ?? path} color={COLOR[f?.outcome === 'CAPTURED' ? f.raider : from]} label={label} u={u} delay={i * 0.6 + k * 0.3} sink={f?.outcome === 'SUNK'} />;
+            })}
+            <g transform={`translate(${mid[0]} ${mid[1]}) scale(${u})`} opacity={ships.length ? 0 : 1}>
               <path d="M-9 2 h18 l-4 5 h-10 Z" fill="#6b4a2b" stroke="var(--ink)" strokeWidth="1" />
               <path d="M0 2 V-12 L8 0 Z" fill={offer ? '#fff' : COLOR[t.a]} stroke="var(--ink)" strokeWidth="1" />
               <text y={20} textAnchor="middle" className="atlas-route-label" fontSize={10}>
@@ -502,7 +582,7 @@ const ASSET_LABEL: Record<AssetKind, string> = { farm: 'Farm', mine: 'Iron mine'
  * Where each nation's farms, mines, wells and factories stand: factories in the capital's province, the rest spread
  * over the other provinces. Your own are live; a rival's are the public starting table (their new builds are private).
  */
-export function assetPlacements(me: Pick<OwnNationView, 'id' | 'assets'> | null): { nation: NationId; province: string; kind: AssetKind; count: number; live: boolean }[] {
+export function assetPlacements(me: Pick<OwnNationView, 'id' | 'assets'> | null, pub?: Projection['nations']): { nation: NationId; province: string; kind: AssetKind; count: number; live: boolean }[] {
   const geo = worldGeometry();
   const out: { nation: NationId; province: string; kind: AssetKind; count: number; live: boolean }[] = [];
   for (const n of NATIONS) {
@@ -512,9 +592,11 @@ export function assetPlacements(me: Pick<OwnNationView, 'id' | 'assets'> | null)
     const dist = (pv: (typeof provs)[number]) => Math.hypot(pv.seed[0] - c.center[0], pv.seed[1] - c.center[1]);
     const capital = [...provs].sort((a, b) => dist(a) - dist(b))[0]!;
     const others = provs.filter((pv) => pv !== capital);
-    const live = me?.id === n;
+    // Yours are always live; a rival's are live when buildings are public (v0.5), else its public starting table.
+    const known = me?.id === n ? me.assets : pub?.[n]?.assets;
+    const live = !!known;
     const start = S.nations[n];
-    const counts: Record<AssetKind, number> = live ? { farm: me!.assets.farm, mine: me!.assets.mine, well: me!.assets.well, factory: me!.assets.factory } : { farm: start.farms, mine: start.mines, well: start.wells, factory: start.factories };
+    const counts: Record<AssetKind, number> = known ? { farm: known.farm, mine: known.mine, well: known.well, factory: known.factory } : { farm: start.farms, mine: start.mines, well: start.wells, factory: start.factories };
     const tally = new Map<string, number>();
     let next = 0;
     for (const kind of ['factory', 'mine', 'well', 'farm'] as const) {
@@ -533,9 +615,9 @@ export function assetPlacements(me: Pick<OwnNationView, 'id' | 'assets'> | null)
 }
 
 /** Badges for every nation's buildings, sized for the screen; named underneath once you zoom in. */
-function NationAssets({ me, u, close }: { me: OwnNationView | null; u: number; close: boolean }) {
+function NationAssets({ p, me, u, close }: { p: Projection; me: OwnNationView | null; u: number; close: boolean }) {
   const geo = worldGeometry();
-  const placed = assetPlacements(me);
+  const placed = assetPlacements(me, p.nations);
   const perProvince = new Map<string, number>();
   return (
     <g pointerEvents="none" className="atlas-assets">

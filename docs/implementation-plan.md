@@ -15,7 +15,7 @@ This plan adds no mechanics and changes no numbers. Every place where I had to c
 
 | Item | Finding |
 |---|---|
-| Project folder | `/Users/justinberry/Age of Ambition Game`: empty apart from `.claude/` and the extracted `docs/design/` |
+| Project folder | the project folder: empty apart from `.claude/` and the extracted `docs/design/` |
 | Git | **Not a repository.** I'm asking approval to run `git init` here (H§1 requires your approval). |
 | Node / npm | Node v26.14.0, npm 11.21.3 available |
 | TypeScript | Not installed globally. It will be a project devDependency. |
@@ -297,6 +297,6 @@ The UI doesn't start until all of this passes (D, engineering cuts).
 
 ## 10. What I need from you
 
-1. Approval to `git init` in `/Users/justinberry/Age of Ambition Game`.
+1. Approval to `git init` in the project folder.
 2. Rulings on B1–B15: accept the proposed default or choose the alternative.
 3. Approval of the stack (TypeScript, Vitest, tsx; zero-dependency engine).

@@ -321,3 +321,26 @@ fingerprints still pass. New solo games and new rooms use v0.3; saved games keep
 - Each side's half is shared among the carriers by units carried. A half paid by the side that carries the goods stays with it, so nobody is paid for it.
 - v0.3 games refuse a split (BAD_FEE_PAYER); v0.1–v0.3 replays and fingerprints are unchanged.
 - New solo games and `scripts/room.ts` now default to v0.4. Computer players still pay the whole fee on their own offers; they accept a split from a player when the terms are worth it to them.
+
+## Ruleset v0.5: raids at sea, escorts, public buildings (December 20, 2026)
+
+**Decision (Justin, approved in chat):** shipments can be raided, captured or sunk, and escorted; rivals' new
+buildings are public. Everything else is v0.4.
+
+- **Lanes.** Maravia guards the western lane (Iron, Continental), Estoria the eastern (Meridian, Azhar). A trade
+  between the two sides of the strait passes both.
+- **Declaring a raid.** In Orders, a nation that holds a harbor by force, with at least one group staying there, names
+  one target nation. The raid strikes the next round's deliveries and is announced to everyone when the round ends
+  (RAID_DECLARED). No raids in the last round. A raid on a trade with the raider itself does not happen.
+- **Escorts.** In Negotiate, any nation can send home groups as escorts for its goods exports that round. Fuel as for
+  an attack (1 a group), burned when the ships sail. Escorts are private until a raid meets them.
+- **Outcome**, per side's goods on the trade (strength 1 a group): raid stronger than the escort, the goods are
+  **captured** and go to the raider; equal, they **sink**; weaker, the raid is **driven off** and the goods arrive.
+  Capital is not cargo: the buyer's payment and the carrier fee are always paid.
+- **Public buildings.** Every nation sees every nation's farms, mines, wells and factories, and new ones are announced.
+  Task groups stay private until they act.
+- **Simulation (bots only, not real play).** 80 bot games (seeds 1–20, Steady and Competitive, v0.4 against v0.5):
+  Steady scores unchanged (47.7); Competitive 53.7 → 53.3, with 4 raids declared, 3 cargoes captured and 8 escort
+  orders. Raids are rare among bots because few hold a harbor.
+- v0.1–v0.4 replays and fingerprints are unchanged. New solo games and `scripts/room.ts` default to v0.5.
+- **Open:** whether raids should cost upkeep or fuel, and whether a stronger escort should damage the raiders.

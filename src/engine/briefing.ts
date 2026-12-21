@@ -1,5 +1,6 @@
 /** Phase 1, Briefing & raw production (F§4.1). Runs on entry to BRIEFING. */
 import { S } from '../scenario/active.js';
+import { rulesOf } from '../scenario/rulesets.js';
 import type { Game, HarborId, NationId } from './types.js';
 import { Ctx, emptyLedger, HARBOR_IDS, NATION_IDS, PUBLIC, privateTo } from './util.js';
 
@@ -48,7 +49,10 @@ export function runBriefing(ctx: Ctx): void {
         nation.assets[p.kind]++;
       }
     }
-    if (due.length) ctx.emit('ASSETS_ACTIVATED', privateTo(n), { nation: n, kinds: due.map((d) => d.kind) });
+    // v0.5: buildings are public (task groups stay private until they act).
+    const pub = rulesOf(g).publicBuilds && due.some((d) => d.kind !== 'group');
+    if (due.length) ctx.emit('ASSETS_ACTIVATED', pub ? PUBLIC : privateTo(n), { nation: n, kinds: pub ? due.filter((d) => d.kind !== 'group').map((d) => d.kind) : due.map((d) => d.kind) });
+    if (pub && due.some((d) => d.kind === 'group')) ctx.emit('ASSETS_ACTIVATED', privateTo(n), { nation: n, kinds: due.filter((d) => d.kind === 'group').map((d) => d.kind) });
   }
 
   // (b) Harbor rights: expire finished terms, activate scheduled ones on neutral functional harbors, refund the rest (D3, B10).

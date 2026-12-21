@@ -1,5 +1,5 @@
 import { HARBOR_IDS, NATION_IDS, RESOURCES } from '../scenario/meridian-strait.v0_1.js';
-import type { Game, GameEvent, Goods, NationId, RoundLedger, Stock, StockKey, Trade, Visibility } from './types.js';
+import type { Game, GameEvent, Goods, HarborId, NationId, RoundLedger, Stock, StockKey, Trade, Visibility } from './types.js';
 
 export const STOCK_KEYS: StockKey[] = ['capital', 'grain', 'iron', 'fuel'];
 
@@ -154,4 +154,16 @@ export function feePaid(t: FeeFields, n: NationId): number {
   return feeTransfers(t)
     .filter((x) => x.from === n)
     .reduce((a, x) => a + x.amount, 0);
+}
+
+/**
+ * v0.5 shipping lanes: Maravia lies on the western lane, Estoria on the eastern one. A shipment between two western
+ * nations passes Maravia only, between two eastern nations Estoria only, and across the strait it passes both.
+ */
+export function lanesFor(a: NationId, b: NationId): HarborId[] {
+  const west = (n: NationId) => n === 'IRON' || n === 'CONTINENTAL';
+  const out: HarborId[] = [];
+  if (west(a) || west(b)) out.push('MARAVIA');
+  if (!west(a) || !west(b)) out.push('ESTORIA');
+  return out;
 }

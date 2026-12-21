@@ -6,7 +6,7 @@ import { S } from '../scenario/active.js';
 import { api, ApiError, type Session } from './api.js';
 import { HowToPlayButton } from './Guide.js';
 import { COLOR, NATIONS, Notice, SHORT } from './ui.js';
-import { RULES_V0_4 } from '../scenario/rulesets.js';
+import { RULES_V0_5 } from '../scenario/rulesets.js';
 import { firstMoves } from '../engine/firstMoves.js';
 import type { Projection } from '../engine/projection.js';
 
@@ -98,7 +98,7 @@ export function SoloHome({ status, onPlay, refresh }: { status: SoloStatus; onPl
           <button className="btn primary" disabled={!nation || busy} onClick={() => go('/api/solo/start', { nation, level })}>
             {nation ? `Play as ${S.nations[nation].name}` : 'Pick a nation'}
           </button>
-          <HowToPlayButton className="btn ghost" rules={RULES_V0_4.version} />
+          <HowToPlayButton className="btn ghost" rules={RULES_V0_5.version} />
         </div>
 
         {status.archive.length > 0 && (

@@ -2712,3 +2712,23 @@ input {
   stroke: #fbf6ea;
   stroke-width: 3px;
 }
+/* v0.5: a sunk cargo ship tips over and fades after it reaches the raider's harbor */
+.sailing-ship.sinking {
+  animation: ship-sink 2.5s ease-in forwards;
+}
+@keyframes ship-sink {
+  to {
+    opacity: 0.15;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sailing-ship.sinking {
+    animation: none;
+    opacity: 0.3;
+  }
+}
+.raid-order {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line, #c9b98f);
+}

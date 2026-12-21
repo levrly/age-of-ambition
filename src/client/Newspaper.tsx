@@ -27,6 +27,10 @@ const harbor = (h: unknown) => S.harbors[h as HarborId]?.name ?? String(h);
 const cap = (s: string) => s.toUpperCase();
 
 function lead(events: GameEvent[], trades: number): { headline: string; standfirst: string } {
+  const seized = events.find((e) => e.type === 'SHIPMENT_CAPTURED');
+  if (seized) return { headline: cap(`Piracy off ${harbor(seized.data['harbor'])}`), standfirst: momentText(seized) ?? '' };
+  const sunk = events.find((e) => e.type === 'SHIPMENT_SUNK');
+  if (sunk) return { headline: cap(`Cargo lost off ${harbor(sunk.data['harbor'])}`), standfirst: momentText(sunk) ?? '' };
   const captured = events.find((e) => e.type === 'HARBOR_CAPTURED');
   if (captured) {
     const d = captured.data;
@@ -85,7 +89,7 @@ export function buildEdition(p: Projection): Edition {
   const covers = round - 1;
   const events = p.events.filter((e) => e.round === covers && e.visibility.scope === 'PUBLIC');
   const trades = events.filter((e) => e.type === 'TRADE_SETTLED');
-  const arms = events.filter((e) => ['HARBOR_CAPTURED', 'ATTACK_REPELLED', 'HARBOR_REVERTED', 'HARBOR_RECOVERED'].includes(e.type));
+  const arms = events.filter((e) => ['HARBOR_CAPTURED', 'ATTACK_REPELLED', 'HARBOR_REVERTED', 'HARBOR_RECOVERED', 'SHIPMENT_CAPTURED', 'SHIPMENT_SUNK', 'RAID_REPELLED', 'RAID_DECLARED', 'ASSETS_ACTIVATED'].includes(e.type));
   const rights = events.filter((e) => e.type === 'CONCESSION_WON' || e.type === 'ACCESS_GRANTED');
   const { headline, standfirst } = lead(events, trades.length);
   const st = p.standings.find((s) => s.round === covers) ?? null;

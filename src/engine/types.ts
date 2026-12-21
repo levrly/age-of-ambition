@@ -168,6 +168,15 @@ export type GroupAssignment = 'HOLD' | 'WITHDRAW' | { attack: HarborId };
 
 export interface MilitaryOrders {
   assignments: Record<string, GroupAssignment>;
+  /** v0.5: raid ships of `target` passing `harbor` in the next round's deliveries. */
+  raid?: { harbor: HarborId; target: NationId } | null;
+}
+
+/** v0.5: raids and escorts in force for the deliveries at the end of Negotiate in `round`. */
+export interface SeaOrders {
+  round: number;
+  raids: { nation: NationId; harbor: HarborId; target: NationId }[];
+  escorts: Partial<Record<NationId, number>>;
 }
 
 export interface InvestmentOrders {
@@ -240,6 +249,8 @@ export interface Game {
   domesticOrders: Partial<Record<NationId, DomesticOrders>>;
   militaryOrders: Partial<Record<NationId, MilitaryOrders>>;
   investmentOrders: Partial<Record<NationId, InvestmentOrders>>;
+  /** v0.5 only: raids and escorts for the next deliveries. Absent in earlier rulesets. */
+  sea?: SeaOrders;
   /** Harbors targeted by any attack order in the current round's resolution (B9). */
   contested: HarborId[];
   history: RoundRecord[];
@@ -267,6 +278,7 @@ export type CommandBody =
   | { type: 'WITHDRAW_TRADE_PROPOSAL'; payload: { tradeId: string } }
   | { type: 'VOTE_CANCEL_TRADE'; payload: { tradeId: string } }
   | { type: 'SUBMIT_HARBOR_REQUEST'; payload: { harbor: HarborId; tier: Tier; amount: number } }
+  | { type: 'SET_ESCORTS'; payload: { groups: number } }
   | { type: 'WITHDRAW_HARBOR_REQUEST'; payload: { harbor: HarborId } }
   | { type: 'SUBMIT_DOMESTIC_ORDERS'; payload: DomesticOrders }
   | { type: 'SUBMIT_MILITARY_ORDERS'; payload: MilitaryOrders }

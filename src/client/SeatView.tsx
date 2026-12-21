@@ -1,7 +1,7 @@
 /** A player's private seat: own nation panel and phase actions. Shows only what the server sent this seat. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DomesticPreview, OwnNationView, Projection } from '../engine/projection.js';
-import type { BuildKind, DomesticOrders, FeePayer, GameEvent, GroupAssignment, HarborId, NationId, PaymentToken, Stock, Tier, Trade } from '../engine/types.js';
+import type { BuildKind, DomesticOrders, FeePayer, GameEvent, GroupAssignment, HarborId, MilitaryOrders, NationId, PaymentToken, Stock, Tier, Trade } from '../engine/types.js';
 import type { RoomView, SeatFlow } from '../server/protocol.js';
 import { BUILD_KINDS, TIERS } from '../scenario/meridian-strait.v0_1.js';
 import { S, setScenario } from '../scenario/active.js';
@@ -890,6 +890,44 @@ function TradePreview({ me, give, receive, myFee }: { me: OwnNationView; give: S
   );
 }
 
+/** v0.5: raids announced against you this round, and the escorts you send with your exports. */
+function EscortPanel({ p, me, send, live }: { p: Projection; me: OwnNationView; send: Send; live: boolean }) {
+  const threats = p.events.filter((e) => e.type === 'RAID_DECLARED' && e.data['round'] === p.round);
+  const mine = threats.filter((e) => e.data['target'] === me.id);
+  const home = me.groups.filter((g) => g.location === 'HOME').length;
+  const [n, setN] = useState(me.escorts);
+  const out = useOutcome();
+  const fuelPer = S.military.fuelPerAttackingGroup;
+  return (
+    <Panel title="Escorts and raids" className={mine.length ? 'attention' : undefined}>
+      {threats.length === 0 && <p className="muted">No raids are declared for this round.</p>}
+      {threats.map((e) => (
+        <p key={e.seq} className={e.data['target'] === me.id ? 'warn-text' : 'muted'}>
+          {SHORT[e.data['nation'] as NationId]} will raid {e.data['target'] === me.id ? 'your' : `${SHORT[e.data['target'] as NationId]}'s`} shipping past {harborName(e.data['harbor'] as HarborId)} this round, with strength {String(e.data['strength'])}.
+        </p>
+      ))}
+      <div className="form-row">
+        <label>
+          Escort groups
+          <Stepper value={n} onChange={setN} max={home} label="escort groups" disabled={!live} />
+        </label>
+        <span className="muted small">
+          {home} at home · {n * fuelPer} fuel, burned when the ships sail
+        </span>
+        {live && (
+          <ActionButton kind="ghost" disabled={n === me.escorts} onClick={async () => out.show(await send('SET_ESCORTS', { groups: n }), n ? `${n} escort${n === 1 ? '' : 's'} ready` : 'No escorts')}>
+            Set escorts
+          </ActionButton>
+        )}
+      </div>
+      <p className="muted small">
+        Escorts guard your goods exports this round, whoever carries them. Stronger than the raid: it is driven off. Equal: the cargo sinks. Weaker: the raider takes the goods. Escorts are secret until a raid meets them. Capital is never at risk: it is paid, not shipped.
+      </p>
+      {out.msg && <Notice kind={out.msg.kind}>{out.msg.text}</Notice>}
+    </Panel>
+  );
+}
+
 function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: OwnNationView; send: Send; seated: NationId[]; bots: NationId[]; preset?: { n: NationId; at: number } | null }) {
   const live = p.phase === 'DIPLOMACY';
   const auto = rulesFor(p.scenarioVersion).autoShipping;
@@ -943,6 +981,7 @@ function TradeTab({ p, me, send, seated, bots, preset }: { p: Projection; me: Ow
           ))}
         </Panel>
       )}
+      {rulesFor(p.scenarioVersion).seaRaids && <EscortPanel p={p} me={me} send={send} live={live} />}
       {live && (
         <Panel title="Propose a trade">
           <div className="form-row">
@@ -1355,7 +1394,7 @@ interface Embedded {
   budget: Stock | null;
   /** Groups whose upkeep the preview leaves unpaid (they cannot act this round). */
   unpaid: string[];
-  onDraft: (military: { assignments: Record<string, GroupAssignment> }, investment: { builds: Partial<Record<BuildKind, number>>; restorations: HarborId[] }) => void;
+  onDraft: (military: MilitaryOrders, investment: { builds: Partial<Record<BuildKind, number>>; restorations: HarborId[] }) => void;
 }
 
 function OrdersTab({ p, me, send, embedded }: { p: Projection; me: OwnNationView; send: Send; embedded?: Embedded }) {
@@ -1365,6 +1404,9 @@ function OrdersTab({ p, me, send, embedded }: { p: Projection; me: OwnNationView
   const isActive = (g: OwnNationView['groups'][number]) => (embedded ? !embedded.unpaid.includes(g.id) : g.upkeepPaidRound === p.round);
   const activeGroups = me.groups.filter(isActive);
   const [assign, setAssign] = useState<Record<string, GroupAssignment>>(() => subM?.assignments ?? {});
+  // v0.5: raid passing ships from a harbor you hold.
+  const [raid, setRaid] = useState<MilitaryOrders['raid']>(() => subM?.raid ?? null);
+  const raidFrom = rulesFor(p.scenarioVersion).seaRaids && p.round < S.rounds ? HARBORS.filter((h) => p.harbors[h].control === me.id && me.groups.some((g) => g.location === h)) : [];
   const [builds, setBuilds] = useState<Partial<Record<BuildKind, number>>>(subI?.builds ?? {});
   const [restore, setRestore] = useState<HarborId[]>(subI?.restorations ?? []);
   const mil = useOutcome();
@@ -1381,7 +1423,7 @@ function OrdersTab({ p, me, send, embedded }: { p: Projection; me: OwnNationView
   const freeFuel = embedded ? (base?.fuel ?? 0) : me.available.fuel + (live ? submittedFuel : 0);
   const freeCap = embedded ? (base?.capital ?? 0) : me.available.capital + (live ? submittedCost.capital : 0);
   const freeIron = embedded ? (base?.iron ?? 0) : me.available.iron + (live ? submittedCost.iron : 0);
-  useEffect(() => embedded?.onDraft({ assignments: assign }, { builds, restorations: restore }), [assign, builds, restore]);
+  useEffect(() => embedded?.onDraft({ assignments: assign, ...(raid ? { raid } : {}) }, { builds, restorations: restore }), [assign, raid, builds, restore]);
   const fuel = Object.values(assign).filter((a) => typeof a === 'object').length * S.military.fuelPerAttackingGroup;
   const cost = addStock(
     BUILD_KINDS.reduce((acc, k) => addStock(acc, { capital: S.investments[k].capital * (builds[k] ?? 0), iron: S.investments[k].iron * (builds[k] ?? 0) }), ZERO),
@@ -1443,12 +1485,39 @@ function OrdersTab({ p, me, send, embedded }: { p: Projection; me: OwnNationView
           </tbody>
         </table>
         {activeGroups.length === 0 && <p className="muted">No active groups this round.</p>}
+        {raidFrom.length > 0 && (
+          <div className="raid-order">
+            <label>
+              Raid ships
+              <select
+                disabled={!live}
+                value={raid ? `${raid.harbor}:${raid.target}` : ''}
+                onChange={(e) => {
+                  const [harbor, target] = e.target.value.split(':') as [HarborId, NationId];
+                  setRaid(e.target.value ? { harbor, target } : null);
+                }}
+              >
+                <option value="">No raid</option>
+                {raidFrom.flatMap((h) =>
+                  NATIONS.filter((n) => n !== me.id).map((n) => (
+                    <option key={`${h}:${n}`} value={`${h}:${n}`}>
+                      From {harborName(h)}: raid {SHORT[n]}'s shipping
+                    </option>
+                  )),
+                )}
+              </select>
+            </label>
+            <p className="muted small">
+              Strikes next round's deliveries of that nation's goods on lanes past the harbor (Maravia guards the west, Estoria the east, cross-strait trades pass both). It is announced to everyone when this round ends, so they can send escorts. Your groups at the harbor are the raid's strength: stronger than the escort captures the goods, equal sinks them, weaker is driven off. Keep at least one group there.
+            </p>
+          </div>
+        )}
         <p className={fuel > freeFuel ? 'err' : 'muted'}>
           Fuel needed {fuel} of {freeFuel} free. A captured harbor costs 2 capital a round to hold, plus 2 upkeep for each group stationed there.
         </p>
         {live && !embedded && (
           <div className="submit-bar">
-            <ActionButton disabled={fuel > freeFuel} onClick={async () => mil.show(await send('SUBMIT_MILITARY_ORDERS', { assignments: assign }), 'Military orders submitted')}>
+            <ActionButton disabled={fuel > freeFuel} onClick={async () => mil.show(await send('SUBMIT_MILITARY_ORDERS', { assignments: assign, ...(raid ? { raid } : {}) }), 'Military orders submitted')}>
               {subM ? 'Update military orders' : 'Submit military orders'}
             </ActionButton>
             <span className={subM ? 'ok' : 'muted'}>{subM ? '✓ Submitted' : 'Not submitted. Default: every group holds.'}</span>
@@ -1516,7 +1585,7 @@ function OrdersTab({ p, me, send, embedded }: { p: Projection; me: OwnNationView
 function OrdersStage({ p, me, send, token, seatFlow, register }: { p: Projection; me: OwnNationView; send: Send; token: string; seatFlow: SeatFlow | null; register: (dirty: boolean, save: () => Promise<boolean>) => void }) {
   const live = p.phase === 'DOMESTIC';
   const [dom, setDom] = useState<{ orders: DomesticOrders; preview: DomesticPreview | null } | null>(null);
-  const [draft, setDraft] = useState<{ military: { assignments: Record<string, GroupAssignment> }; investment: { builds: Partial<Record<BuildKind, number>>; restorations: HarborId[] } } | null>(null);
+  const [draft, setDraft] = useState<{ military: MilitaryOrders; investment: { builds: Partial<Record<BuildKind, number>>; restorations: HarborId[] } } | null>(null);
   const [msgs, setMsgs] = useState<{ kind: 'ok' | 'err'; text: string }[]>([]);
   const queued = seatFlow?.queued ?? { military: null, investment: null };
   const after = dom?.preview?.ok ? dom.preview.after! : null;
@@ -1532,7 +1601,7 @@ function OrdersStage({ p, me, send, token, seatFlow, register }: { p: Projection
     const r1 = await send('SUBMIT_DOMESTIC_ORDERS', dom.orders);
     if (!r1.accepted) out.push({ kind: 'err', text: `Economy: ${r1.message ?? r1.code}` });
     if (draft) {
-      if (Object.keys(draft.military.assignments).length || queued.military) {
+      if (Object.keys(draft.military.assignments).length || draft.military.raid || queued.military) {
         const r2 = await send('SUBMIT_MILITARY_ORDERS', draft.military);
         if (!r2.accepted) out.push({ kind: 'err', text: `Army: ${r2.message ?? r2.code}` });
       }

@@ -11,7 +11,7 @@ import { buildStory, type GameStory } from './story.js';
 import { rulesOf } from '../scenario/rulesets.js';
 import { available, availableCapacity, reserved } from './reservations.js';
 import type {
-  DomesticOrders, FinalResult, Game, GameEvent, HarborId, HarborRight, InvestmentOrders, MilitaryOrders, Nation, NationId,
+  AssetCounts, DomesticOrders, FinalResult, Game, GameEvent, HarborId, HarborRight, InvestmentOrders, MilitaryOrders, Nation, NationId,
   RoundLedger, RoundRecord, Stock, Trade, HarborRequest,
 } from './types.js';
 import { Ctx, HARBOR_IDS, NATION_IDS, RuleError } from './util.js';
@@ -22,6 +22,8 @@ export interface PublicNationView {
   id: NationId;
   name: string;
   groups: { HOME: number; MARAVIA: number; ESTORIA: number };
+  /** v0.5: farms, mines, wells and factories are public. Absent under earlier rulesets. */
+  assets?: AssetCounts;
 }
 
 export interface PublicHarborView {
@@ -62,6 +64,8 @@ export interface OwnNationView {
    * from own data and public facts. Null under v0.1, whose N1 rule shows no exact score before the end.
    */
   outlook: Outlook | null;
+  /** v0.5: task groups escorting your exports in this round's deliveries. */
+  escorts: number;
 }
 
 export interface Projection {
@@ -86,7 +90,7 @@ function publicNations(g: Game): Record<NationId, PublicNationView> {
   for (const n of NATION_IDS) {
     const groups = { HOME: 0, MARAVIA: 0, ESTORIA: 0 };
     for (const grp of g.nations[n].groups) groups[grp.location]++;
-    out[n] = { id: n, name: g.nations[n].name, groups };
+    out[n] = { id: n, name: g.nations[n].name, groups, ...(rulesOf(g).publicBuilds ? { assets: { ...g.nations[n].assets } } : {}) };
   }
   return out;
 }
@@ -170,6 +174,7 @@ function projectFor_(game: Game, viewer: Viewer): Projection {
       netOperatingIncome: h.nations[viewer].netOperatingIncome,
     })),
     outlook: rulesOf(g).playerPhases === 'three' ? nationOutlook(g, viewer) : null,
+    escorts: g.sea?.round === g.round ? (g.sea.escorts[viewer] ?? 0) : 0,
   };
   return base;
 }

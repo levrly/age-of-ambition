@@ -1,7 +1,8 @@
 /** Phase 5, Resolution & record (F§4.5, F§8, D3, D4, D5, B7–B11, N1). Runs on entry to RESOLUTION. */
 import { S } from '../scenario/active.js';
 import { broadStandings, buildRoundRecord } from './scoring.js';
-import type { HarborId, NationId } from './types.js';
+import type { HarborId, NationId, SeaOrders } from './types.js';
+import { rulesOf } from '../scenario/rulesets.js';
 import { Ctx, HARBOR_IDS, NATION_IDS, PUBLIC } from './util.js';
 
 export function runResolution(ctx: Ctx): void {
@@ -153,6 +154,27 @@ export function runResolution(ctx: Ctx): void {
       harbor.condition = 'FUNCTIONAL';
       ctx.emit('HARBOR_RECOVERED', PUBLIC, { harbor: h });
     }
+  }
+
+  // 7b) v0.5: raids ordered this round strike the next round's deliveries (escorts are set then, in Negotiate). A raid needs its
+  // nation to still hold the harbor, with a group there, after this round's fighting; it is announced to all.
+  if (rulesOf(g).seaRaids) {
+    const sea: SeaOrders = { round: r + 1, raids: [], escorts: {} };
+    for (const n of NATION_IDS) {
+      const o = g.militaryOrders[n];
+      if (o?.raid) {
+        const { harbor, target } = o.raid;
+        const hc = g.harbors[harbor].control;
+        const there = g.nations[n].groups.filter((x) => x.location === harbor).length;
+        if (hc.kind === 'OCCUPIED' && hc.by === n && there > 0) {
+          sea.raids.push({ nation: n, harbor, target });
+          const line = `${name(n)} will raid ${name(target)}'s shipping past ${hname(harbor)} next round.`;
+          headlines.push(line);
+          ctx.emit('RAID_DECLARED', PUBLIC, { nation: n, harbor, target, round: r + 1, strength: there * S.military.strengthPerGroup }, [], line);
+        }
+      }
+    }
+    g.sea = sea;
   }
 
   // 8) Record score inputs.

@@ -11,7 +11,7 @@ import { type NationId, type Resource } from '../scenario/meridian-strait.v0_1.j
 import { S, withScenario } from '../scenario/active.js';
 import { rulesFor } from '../scenario/rulesets.js';
 import type { Projection } from '../engine/projection.js';
-import type { CommandBody, GroupAssignment, InvestmentOrders, ProposeTradePayload, Stock, Trade } from '../engine/types.js';
+import type { CommandBody, GroupAssignment, InvestmentOrders, MilitaryOrders, ProposeTradePayload, Stock, Trade } from '../engine/types.js';
 
 export interface Personality {
   /** 0..1: how readily the bot builds groups and attacks harbors. */
@@ -333,7 +333,18 @@ function orders(p: Projection, pers: Personality, r: () => number): CommandBody[
       av.fuel -= need * S.military.fuelPerAttackingGroup;
     }
   }
-  if (Object.keys(assignments).length) out.push({ type: 'SUBMIT_MILITARY_ORDERS', payload: { assignments } });
+  // v0.5: from a harbor it holds (and keeps a group at), raid the strongest rival's shipping next round.
+  let raid: MilitaryOrders['raid'] = null;
+  if (rulesFor(p.scenarioVersion).seaRaids && !last && (pers.competitive || r() < pers.aggression)) {
+    const held = Object.values(p.harbors).find((h) => h.control === m.id && m.groups.some((g) => g.location === h.id && assignments[g.id] !== 'WITHDRAW'));
+    if (held) {
+      const standing = p.standings.at(-1)?.labels;
+      const rank = (n: NationId) => (standing?.[n] === 'HIGH' ? 100 : standing?.[n] === 'MIDDLE' ? 50 : 0) + S.nations[n].mines + S.nations[n].wells + S.nations[n].farms;
+      const target = NATIONS.filter((n) => n !== m.id).sort((a, b) => rank(b) - rank(a))[0]!;
+      raid = { harbor: held.id, target };
+    }
+  }
+  if (Object.keys(assignments).length || raid) out.push({ type: 'SUBMIT_MILITARY_ORDERS', payload: { assignments, ...(raid ? { raid } : {}) } });
   // Investment: one build a round, never in the last round (it would never activate).
   if (!last) {
     const reserve = upkeepNext + 3 * C();
@@ -357,6 +368,17 @@ function orders(p: Projection, pers: Personality, r: () => number): CommandBody[
   return out;
 }
 
+/** v0.5: when a raid on its shipping is announced for this round, escort with one group more than the raiders, as far as groups and fuel allow. */
+function escorts(p: Projection): CommandBody[] {
+  if (!rulesFor(p.scenarioVersion).seaRaids) return [];
+  const m = me(p);
+  const threat = p.events.filter((e) => e.type === 'RAID_DECLARED' && e.data['round'] === p.round && e.data['target'] === m.id).reduce((a, e) => Math.max(a, Number(e.data['strength'])), 0);
+  if (!threat) return [];
+  const home = m.groups.filter((g) => g.location === 'HOME').length;
+  const n = Math.min(home, Math.ceil((threat + 1) / S.military.strengthPerGroup), Math.floor(m.available.fuel / S.military.fuelPerAttackingGroup));
+  return n > 0 ? [{ type: 'SET_ESCORTS', payload: { groups: n } }] : [];
+}
+
 /**
  * The bot's commands for one step of the current phase.
  * `players` lists the nations that are in the game (human or bot), so a bot never trades with an empty seat.
@@ -365,7 +387,7 @@ function botDecide_(p: Projection, step: BotStep, pers: Personality, seed: numbe
   const r = rng(seed * 31 + p.round * 997 + NATIONS.indexOf(me(p).id) * 13 + step.length);
   switch (step) {
     case 'propose':
-      return p.phase === 'DIPLOMACY' ? { commands: proposeTrades(p, pers, r, players), declines: [] } : { commands: [], declines: [] };
+      return p.phase === 'DIPLOMACY' ? { commands: [...escorts(p), ...proposeTrades(p, pers, r, players)], declines: [] } : { commands: [], declines: [] };
     case 'respond':
       return p.phase === 'DIPLOMACY' ? respond(p) : { commands: [], declines: [] };
     case 'domestic':

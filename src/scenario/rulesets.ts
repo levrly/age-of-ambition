@@ -10,6 +10,7 @@ export const RULES_V0_1_VERSION = S.version; // 'meridian-strait/0.1+defaults/0.
 export const RULES_V0_2_VERSION = 'meridian-strait/0.2';
 export const RULES_V0_3_VERSION = 'meridian-strait/0.3';
 export const RULES_V0_4_VERSION = 'meridian-strait/0.4';
+export const RULES_V0_5_VERSION = 'meridian-strait/0.5';
 
 export interface MarketTerms {
   /** Capital paid per unit bought from the outside market. */
@@ -40,6 +41,10 @@ export interface Ruleset {
   carrierFee: number | null;
   /** Whether a trade may split the carrier fee between its two parties (v0.4). */
   feeSplit: boolean;
+  /** Harbor occupiers may raid passing shipments; nations may send escorts (v0.5). */
+  seaRaids: boolean;
+  /** Every nation's farms, mines, wells and factories are public (v0.5). */
+  publicBuilds: boolean;
 }
 
 function deepFreeze<T>(o: T): T {
@@ -62,6 +67,8 @@ export const RULES_V0_1: Ruleset = deepFreeze({
   scenario: S,
   carrierFee: null,
   feeSplit: false,
+  seaRaids: false,
+  publicBuilds: false,
 });
 
 export const RULES_V0_2: Ruleset = deepFreeze({
@@ -77,6 +84,8 @@ export const RULES_V0_2: Ruleset = deepFreeze({
   scenario: S,
   carrierFee: null,
   feeSplit: false,
+  seaRaids: false,
+  publicBuilds: false,
 });
 
 /** v0.3 counts capital in hundreds: every capital amount is multiplied by this. Points do not change. */
@@ -121,6 +130,8 @@ export const RULES_V0_3: Ruleset = deepFreeze({
   // shipped. The carrier may ask more; the trade names which party pays. Capital itself is not cargo.
   carrierFee: 25,
   feeSplit: false,
+  seaRaids: false,
+  publicBuilds: false,
 });
 
 /** v0.3 plus one option: the two parties may split the carrier fee, half each. */
@@ -132,7 +143,18 @@ export const RULES_V0_4: Ruleset = deepFreeze({
   feeSplit: true,
 });
 
-export const RULESETS: Record<string, Ruleset> = { [RULES_V0_1.version]: RULES_V0_1, [RULES_V0_2.version]: RULES_V0_2, [RULES_V0_3.version]: RULES_V0_3, [RULES_V0_4.version]: RULES_V0_4 };
+/** v0.4 plus raids at sea and public buildings. */
+export const RULES_V0_5: Ruleset = deepFreeze({
+  ...RULES_V0_4,
+  version: RULES_V0_5_VERSION,
+  label: 'Meridian Strait v0.5 (v0.4 plus raids at sea, public buildings)',
+  // Approved December 20, 2026. Raids: declared in Orders by a harbor's occupier against one nation, they strike
+  // that nation's goods exports on lanes past the harbor in the next round. Escorts: home groups, fuel like an attack.
+  seaRaids: true,
+  publicBuilds: true,
+});
+
+export const RULESETS: Record<string, Ruleset> = { [RULES_V0_1.version]: RULES_V0_1, [RULES_V0_2.version]: RULES_V0_2, [RULES_V0_3.version]: RULES_V0_3, [RULES_V0_4.version]: RULES_V0_4, [RULES_V0_5.version]: RULES_V0_5 };
 
 export function rulesFor(version: string): Ruleset {
   const r = RULESETS[version];
